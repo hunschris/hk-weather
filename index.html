@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>香港天氣</title>
+<meta name="description" content="香港天氣：天文台即時天氣、九日預報、警告及熱帶氣旋路徑">
+<meta name="theme-color" content="#1b3a6b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="香港天氣">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="apple-touch-icon.png">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+  color: #fff; overflow: hidden; background: #1b3a6b;
+}
+#sky {
+  position: fixed; inset: 0; z-index: 0;
+  background: linear-gradient(180deg, #1b3a6b 0%, #2f6db3 55%, #7db4dd 100%);
+  transition: background 1s ease;
+}
+#sky.sunny-day { background: linear-gradient(180deg, #1e6fc4 0%, #4ea3e0 45%, #a8d4f0 78%, #ffe9a8 100%); }
+#sky.clear-night { background: linear-gradient(180deg, #050d1f 0%, #0b1e3f 55%, #1b3a6b 100%); }
+#sky.cloudy-day { background: linear-gradient(180deg, #4a6f8f 0%, #6d8fa8 55%, #a9bfcd 100%); }
+#sky.cloudy-night { background: linear-gradient(180deg, #101c30 0%, #24344d 60%, #3d526e 100%); }
+#sky.rain-day { background: linear-gradient(180deg, #33506b 0%, #4d6d85 55%, #7d97a8 100%); }
+#sky.rain-night { background: linear-gradient(180deg, #0d1626 0%, #1d2c42 60%, #33475e 100%); }
+#sky.thunder { background: linear-gradient(180deg, #1a2038 0%, #2c3550 55%, #5a6a8c 100%); }
+#sky.hot { background: linear-gradient(180deg, #c96a1e 0%, #e09a4e 50%, #f2c979 100%); }
+
+#pager {
+  position: relative; z-index: 1; height: 100%;
+  display: flex; overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x mandatory; scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+#pager::-webkit-scrollbar { display: none; }
+.page {
+  flex: 0 0 100%; width: 100%; height: 100%;
+  overflow-y: auto; scroll-snap-align: start;
+  padding: calc(env(safe-area-inset-top, 0px) + 14px) 18px calc(env(safe-area-inset-bottom, 0px) + 64px);
+  scrollbar-width: none;
+}
+.page::-webkit-scrollbar { display: none; }
+
+.hero { text-align: center; padding: 18px 0 6px; text-shadow: 0 1px 12px rgba(0,0,0,.25); }
+.hero .place { font-size: 30px; font-weight: 600; letter-spacing: 1px; }
+.hero .temp { font-size: 96px; font-weight: 200; line-height: 1.05; margin-left: 12px; }
+.hero .desc { font-size: 19px; font-weight: 500; }
+.hero .hl { font-size: 16px; opacity: .95; margin-top: 4px; }
+.hero .updated { font-size: 12px; opacity: .75; margin-top: 6px; }
+
+.card {
+  background: rgba(255,255,255,.16);
+  border: 1px solid rgba(255,255,255,.25);
+  border-radius: 18px;
+  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  padding: 14px 16px; margin-top: 14px;
+  box-shadow: 0 4px 24px rgba(0,0,0,.12);
+}
+.card h2 { font-size: 13px; font-weight: 600; letter-spacing: 1px; opacity: .85; margin-bottom: 10px; text-transform: uppercase; }
+.card p { font-size: 15px; line-height: 1.65; }
+.card .note { font-size: 12px; opacity: .75; margin-top: 8px; line-height: 1.5; }
+
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.mini .label { font-size: 12px; opacity: .8; }
+.mini .value { font-size: 26px; font-weight: 600; margin-top: 2px; }
+.mini .sub { font-size: 12px; opacity: .8; margin-top: 2px; }
+
+select {
+  width: 100%; margin-top: 8px; padding: 9px 10px; font-size: 16px;
+  border-radius: 10px; border: 1px solid rgba(255,255,255,.35);
+  background: rgba(255,255,255,.2); color: #fff; outline: none;
+}
+select option { color: #111; }
+
+.fday { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid rgba(255,255,255,.18); font-size: 15px; }
+.fday:first-of-type { border-top: none; }
+.fday .d { width: 74px; flex-shrink: 0; }
+.fday .w { flex: 1; opacity: .92; font-size: 14px; }
+.fday .t { width: 92px; text-align: right; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.bar { position: relative; height: 5px; flex: 0 0 90px; background: rgba(255,255,255,.25); border-radius: 3px; }
+.bar i { position: absolute; top: 0; bottom: 0; border-radius: 3px;
+  background: linear-gradient(90deg, #7ec8f7, #ffd166); }
+
+.warn { border-radius: 14px; padding: 12px 14px; margin-top: 10px; font-size: 15px; line-height: 1.55; }
+.warn .t { font-size: 16px; font-weight: 700; }
+.warn .time { font-size: 12px; opacity: .85; margin-top: 2px; }
+.warn .tip { font-size: 13px; margin-top: 6px; opacity: .95; }
+.warn.amber { background: rgba(255, 193, 7, .9); color: #3d2c00; }
+.warn.red { background: rgba(220, 53, 69, .92); color: #fff; }
+.warn.black { background: rgba(20, 20, 20, .92); color: #fff; }
+.warn.blue { background: rgba(13, 110, 253, .9); color: #fff; }
+.warn.grey { background: rgba(108, 117, 125, .9); color: #fff; }
+.warn.orange { background: rgba(253, 126, 20, .92); color: #fff; }
+.sig { display: flex; justify-content: space-between; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.18); font-size: 14px; }
+.sig:first-of-type { border-top: none; }
+.sig .st { font-weight: 700; }
+.sig .st.on { color: #ffd166; }
+.sig .st.off { opacity: .6; font-weight: 400; }
+
+#dots {
+  position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  z-index: 2; display: flex; justify-content: center; gap: 8px; pointer-events: none;
+}
+#dots button {
+  pointer-events: auto; width: 8px; height: 8px; border-radius: 50%;
+  border: none; background: rgba(255,255,255,.45); padding: 0; cursor: pointer;
+}
+#dots button.active { background: #fff; transform: scale(1.25); }
+#dots button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+#guide { position: relative; }
+#guide .steps { font-size: 14px; line-height: 1.9; margin-top: 4px; }
+#guide .steps b { background: rgba(255,255,255,.25); border-radius: 6px; padding: 1px 7px; font-size: 13px; }
+#guideDismiss {
+  position: absolute; top: 10px; right: 12px; background: rgba(255,255,255,.25);
+  border: none; color: #fff; width: 26px; height: 26px; border-radius: 50%;
+  font-size: 15px; line-height: 1; cursor: pointer;
+}
+#errbar {
+  display: none; position: fixed; left: 14px; right: 14px; top: calc(env(safe-area-inset-top, 0px) + 10px);
+  z-index: 3; background: rgba(180, 30, 40, .95); color: #fff; border-radius: 12px;
+  padding: 10px 14px; font-size: 14px; line-height: 1.5;
+}
+#errbar button { margin-left: 8px; background: #fff; color: #b41e28; border: none; border-radius: 8px; padding: 4px 12px; font-size: 14px; font-weight: 700; cursor: pointer; }
+.refreshBtn {
+  display: block; width: 100%; margin-top: 14px; padding: 12px; font-size: 16px; font-weight: 600;
+  border-radius: 14px; border: 1px solid rgba(255,255,255,.35);
+  background: rgba(255,255,255,.22); color: #fff; cursor: pointer;
+}
+.refreshBtn:active { background: rgba(255,255,255,.35); }
+.big { font-size: 52px; font-weight: 200; text-align: center; margin: 10px 0 2px; }
+.center { text-align: center; }
+.muted { opacity: .8; }
+.loading { text-align: center; padding: 40px 0; opacity: .85; font-size: 15px; }
+.tcmap { width: 100%; border-radius: 12px; margin-top: 10px; display: block; }
+.kv { display: flex; justify-content: space-between; padding: 7px 0; border-top: 1px solid rgba(255,255,255,.18); font-size: 15px; }
+.kv:first-of-type { border-top: none; }
+.kv b { font-variant-numeric: tabular-nums; text-align: right; }
+</style>
+</head>
+<body>
+<div id="sky"></div>
+<div id="errbar"><span id="errtext"></span><button id="retryBtn" type="button">重試</button></div>
+
+<div id="pager">
+  <!-- ============ PAGE 1: 香港 ============ -->
+  <section class="page" id="page-hk" aria-label="香港天氣">
+    <div class="hero">
+      <div class="place" id="heroPlace">香港</div>
+      <div class="temp"><span id="heroTemp">--</span>°</div>
+      <div class="desc" id="heroDesc">載入中…</div>
+      <div class="hl" id="heroHL"></div>
+      <div class="updated" id="heroUpdated"></div>
+    </div>
+
+    <div class="card" id="guide">
+      <button id="guideDismiss" type="button" aria-label="關閉教學">✕</button>
+      <h2>放上 iOS 主畫面</h2>
+      <div class="steps">
+        1. 用 <b>Safari</b> 開呢個網址<br>
+        2. 撳底欄嘅 <b>分享</b>（方格加箭嘴）<br>
+        3. 向下碌，撳 <b>加入主畫面</b><br>
+        4. 撳右上角 <b>加入</b>，桌面就有「香港天氣」圖示，撳一下全屏開
+      </div>
+      <p class="note">每次開都會即時去天文台攞最新數據，唔係快照。</p>
+    </div>
+
+    <div class="card" id="warnCard">
+      <h2>天氣警告</h2>
+      <div id="warnList"><div class="loading">載入警告中…</div></div>
+      <div id="warnOverview"></div>
+    </div>
+
+    <div class="card">
+      <h2>九日預報</h2>
+      <div id="forecastList"><div class="loading">載入預報中…</div></div>
+      <p class="note">天文台不提供逐小時預報，所以呢度只顯示每日預報。</p>
+    </div>
+
+    <div class="grid">
+      <div class="card mini"><div class="label">濕度</div><div class="value" id="humidity">--</div><div class="sub" id="humiditySub"></div></div>
+      <div class="card mini"><div class="label">雨量</div><div class="value" id="rainfall">--</div><div class="sub">過去一小時</div></div>
+      <div class="card mini"><div class="label">紫外線指數</div><div class="value" id="uv">--</div><div class="sub" id="uvDesc"></div></div>
+      <div class="card mini"><div class="label">風</div><div class="value" id="wind" style="font-size:19px;line-height:1.4">--</div><div class="sub">今日預報</div></div>
+      <div class="card mini"><div class="label">日出</div><div class="value" id="sunrise">--</div><div class="sub">香港（計算值）</div></div>
+      <div class="card mini"><div class="label">日落</div><div class="value" id="sunset">--</div><div class="sub">香港（計算值）</div></div>
+    </div>
+
+    <div class="card" id="seaCard" style="display:none">
+      <h2>海水溫度</h2>
+      <div class="big" id="seaTemp">--</div>
+      <p class="center muted" id="seaPlace"></p>
+    </div>
+
+    <div class="card">
+      <h2>各區氣溫</h2>
+      <p>揀一個地區，上面嘅大溫度就會轉做嗰區。</p>
+      <select id="stationPicker" aria-label="選擇地區"></select>
+      <div id="districtList" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card">
+      <h2>本港天氣預報</h2>
+      <p id="flwText">載入中…</p>
+      <p class="note" id="flwUpdated"></p>
+    </div>
+
+    <button class="refreshBtn" id="refreshBtn1" type="button">↻ 更新天氣</button>
+  </section>
+
+  <!-- ============ PAGE 2: 現時位置 ============ -->
+  <section class="page" id="page-loc" aria-label="現時位置天氣">
+    <div class="hero">
+      <div class="place">現時位置</div>
+      <div class="temp"><span id="locTemp">--</span>°</div>
+      <div class="desc" id="locStation">撳下面按鈕定位</div>
+      <div class="hl" id="locDist"></div>
+    </div>
+    <div class="card">
+      <h2>最近天文台測站</h2>
+      <p id="locMsg">用你部電話嘅 GPS，搵最近嘅天文台氣溫測站，顯示嗰站嘅即時氣溫同埋同你嘅距離。</p>
+      <button class="refreshBtn" id="locBtn" type="button">◎ 重新定位</button>
+      <p class="note">位置只會喺你部電話上面用嚟搵最近測站，唔會傳送去任何伺服器。</p>
+    </div>
+    <div class="card">
+      <h2>今日天氣</h2>
+      <p id="locForecast">—</p>
+    </div>
+  </section>
+
+  <!-- ============ PAGE 3: 熱帶氣旋路徑 ============ -->
+  <section class="page" id="page-tc" aria-label="熱帶氣旋路徑">
+    <div class="hero">
+      <div class="place">熱帶氣旋路徑</div>
+      <div class="desc" id="tcStatus">載入中…</div>
+      <div class="updated" id="tcUpdated"></div>
+    </div>
+    <div id="tcBody"><div class="card"><div class="loading">載入熱帶氣旋資料中…</div></div></div>
+    <button class="refreshBtn" id="refreshBtn3" type="button">↻ 更新</button>
+  </section>
+</div>
+
+<div id="dots" role="tablist" aria-label="頁面切換">
+  <button type="button" class="active" data-page="0" aria-label="香港"><span>香港</span></button>
+  <button type="button" data-page="1" aria-label="現時位置"><span>現時位置</span></button>
+  <button type="button" data-page="2" aria-label="熱帶氣旋路徑"><span>熱帶氣旋路徑</span></button>
+</div>
+<script>
+'use strict';
+var BASE = 'https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=';
+function api(type) { return fetch(BASE + type + '&lang=tc').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function fmtTime(iso) {
+  if (!iso) return '';
+  var d = new Date(iso);
+  if (isNaN(d)) return iso;
+  return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' +
+    String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+function haversineKm(lat1, lon1, lat2, lon2) {
+  var R = 6371, dLat = (lat2 - lat1) * Math.PI / 180, dLon = (lon2 - lon1) * Math.PI / 180;
+  var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+/* 21 種警告（天文台 warnsum 代碼） */
+var WARNING_TYPES = [
+  { label: '一號戒備信號', code: 'WTCSGNL', sig: '1', cls: 'blue' },
+  { label: '三號強風信號', code: 'WTCSGNL', sig: '3', cls: 'amber' },
+  { label: '八號烈風或暴風信號', code: 'WTCSGNL', sig: '8', cls: 'red' },
+  { label: '九號烈風或暴風風力增強信號', code: 'WTCSGNL', sig: '9', cls: 'red' },
+  { label: '十號颶風信號', code: 'WTCSGNL', sig: '10', cls: 'black' },
+  { label: '黃色暴雨警告信號', code: 'WRAINA', cls: 'amber' },
+  { label: '紅色暴雨警告信號', code: 'WRAINR', cls: 'red' },
+  { label: '黑色暴雨警告信號', code: 'WRAINB', cls: 'black' },
+  { label: '雷暴警告', code: 'WTS', cls: 'amber' },
+  { label: '山泥傾瀉警告', code: 'WL', cls: 'orange' },
+  { label: '新界北部水浸特別報告', code: 'WFN', cls: 'blue' },
+  { label: '強烈季候風信號', code: 'WMSGNL', cls: 'amber' },
+  { label: '黃色火災危險警告', code: 'WFIREY', cls: 'amber' },
+  { label: '紅色火災危險警告', code: 'WFIRER', cls: 'red' },
+  { label: '寒冷天氣警告', code: 'WCOLD', cls: 'blue' },
+  { label: '酷熱天氣警告', code: 'WHOT', cls: 'red' },
+  { label: '霜凍警告', code: 'WFROST', cls: 'blue' },
+  { label: '海嘯警告', code: 'WTSUNAMI', cls: 'red' },
+  { label: '特別天氣提示', code: 'SWT', cls: 'grey' },
+  { label: '熱帶氣旋消息', code: 'TCMSG', cls: 'grey' }
+];
+var PRECAUTIONS = {
+  WTCSGNL: '留意最新風暴消息，檢查門窗，遠離岸邊及低窪地區。',
+  WRAINA: '留意路面積水，駕駛人士減速慢行。',
+  WRAINR: '避免前往低窪及可能水浸地區，留意交通消息。',
+  WRAINB: '留在安全地方，遠離河道及低窪地區，切勿駕車經過水浸路段。',
+  WTS: '如身處戶外，應盡快到安全地方暫避。',
+  WL: '遠離斜坡，留意山泥傾瀉跡象。',
+  WFN: '新界北部低窪地區可能水浸，駕駛人士留意。',
+  WMSGNL: '風力強勁，留意高空墮物，遠離岸邊。',
+  WFIREY: '切勿在戶外生火或燃放煙花。',
+  WFIRER: '切勿在戶外生火，留意火災危險。',
+  WCOLD: '注意保暖，關顧長者及長期病患者。',
+  WHOT: '多飲水，避免長時間曝曬，留意中暑。',
+  WFROST: '農友及市民留意霜凍影響。',
+  WTSUNAMI: '遠離岸邊，留意天文台最新消息。'
+};
+
+/* 天文台測站大約座標（只用嚟搵最近測站） */
+var STATIONS = [
+  ['香港天文台', 22.302, 114.174], ['京士柏', 22.311, 114.173], ['黃竹坑', 22.247, 114.166],
+  ['打鼓嶺', 22.551, 114.158], ['流浮山', 22.467, 113.984], ['屯門', 22.399, 113.968],
+  ['沙田', 22.402, 114.206], ['大埔', 22.442, 114.156], ['將軍澳', 22.317, 114.268],
+  ['西貢', 22.375, 114.274], ['長洲', 22.210, 114.029], ['赤鱲角', 22.309, 113.915],
+  ['青衣', 22.349, 114.101], ['荃灣', 22.376, 114.112], ['石崗', 22.431, 114.077],
+  ['上水', 22.503, 114.120], ['元朗公園', 22.441, 114.019], ['大美督', 22.476, 114.238],
+  ['跑馬地', 22.271, 114.183], ['九龍城', 22.328, 114.191], ['筲箕灣', 22.278, 114.228],
+  ['觀塘', 22.310, 114.225], ['深水埗', 22.330, 114.157], ['黃大仙', 22.341, 114.192],
+  ['北潭涌', 22.390, 114.314], ['坪洲', 22.286, 114.037], ['天水圍', 22.451, 113.997],
+  ['啟德跑道公園', 22.307, 114.212], ['鶴咀', 22.210, 114.252], ['赤柱', 22.218, 114.211]
+];
+function stationCoord(name) {
+  for (var i = 0; i < STATIONS.length; i++) {
+    if (name.indexOf(STATIONS[i][0]) !== -1 || STATIONS[i][0].indexOf(name) !== -1) return STATIONS[i];
+  }
+  return null;
+}
+
+/* 天文台天氣圖標代碼 -> 類別 */
+function iconCategory(icon) {
+  var n = parseInt(icon, 10);
+  if (isNaN(n)) return 'cloudy';
+  if (n === 50 || n === 51) return 'sunny';
+  if (n >= 52 && n <= 54) return 'sunny';
+  if (n === 60 || n === 61) return 'cloudy';
+  if (n >= 62 && n <= 64) return 'rain';
+  if (n === 65 || n === 66) return 'thunder';
+  if (n >= 70 && n <= 77) return 'rain';
+  if (n >= 80 && n <= 84) return 'rain';
+  if (n === 90 || n === 91) return 'hot';
+  if (n === 92 || n === 93) return 'cloudy';
+  return 'cloudy';
+}
+function isNight() { var h = new Date().getHours(); return h < 6 || h >= 18; }
+
+/* 日出日落（香港 22.32°N, 114.17°E，標準太陽位置演算法計算值） */
+function sunTimes(date) {
+  var lat = 22.32, lon = 114.17, tz = 8;
+  var N = Math.floor((date - new Date(date.getFullYear(), 0, 0)) / 864e5);
+  var lngHour = lon / 15;
+  function calc(rise) {
+    var t = N + ((rise ? 6 : 18) - lngHour) / 24;
+    var M = (0.9856 * t) - 3.289;
+    var L = M + (1.916 * Math.sin(M * Math.PI / 180)) + (0.020 * Math.sin(2 * M * Math.PI / 180)) + 282.634;
+    L = ((L % 360) + 360) % 360;
+    var RA = Math.atan(0.91764 * Math.tan(L * Math.PI / 180)) * 180 / Math.PI;
+    RA = ((RA % 360) + 360) % 360;
+    var Lq = Math.floor(L / 90) * 90, RAq = Math.floor(RA / 90) * 90;
+    RA = RA + (Lq - RAq);
+    RA = RA / 15;
+    var sinDec = 0.39782 * Math.sin(L * Math.PI / 180);
+    var cosDec = Math.cos(Math.asin(sinDec));
+    var cosH = (Math.cos(90.833 * Math.PI / 180) - (sinDec * Math.sin(lat * Math.PI / 180))) / (cosDec * Math.cos(lat * Math.PI / 180));
+    if (cosH > 1 || cosH < -1) return null;
+    var H = rise ? 360 - Math.acos(cosH) * 180 / Math.PI : Math.acos(cosH) * 180 / Math.PI;
+    H = H / 15;
+    var T = H + RA - (0.06571 * t) - 6.622;
+    var UT = T - lngHour;
+    UT = ((UT % 24) + 24) % 24;
+    var local = UT + tz;
+    local = ((local % 24) + 24) % 24;
+    var hh = Math.floor(local), mm = Math.round((local - hh) * 60);
+    if (mm === 60) { hh += 1; mm = 0; }
+    return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+  }
+  return { rise: calc(true), set: calc(false) };
+}
+
+var state = { rhr: null, fnd: null, flw: null, warnsum: null, warnInfo: null, tcXml: null };
+
+function setSky(cat) {
+  var night = isNight();
+  var cls = cat;
+  if (cat === 'sunny' && night) cls = 'clear-night';
+  if (cat === 'cloudy' && night) cls = 'cloudy-night';
+  if (cat === 'rain' && night) cls = 'rain-night';
+  if (cat === 'thunder') cls = 'thunder';
+  $('sky').className = cls;
+}
+
+function renderCurrent() {
+  var r = state.rhr;
+  if (!r) return;
+  var temps = (r.temperature && r.temperature.data) || [];
+  var hko = temps.filter(function (t) { return t.place === '香港天文台'; })[0] || temps[0];
+  var icon = (r.icon && r.icon[0]) || null;
+  var cat = iconCategory(icon);
+  setSky(cat);
+  var desc = '';
+  if (r.weather) desc = r.weather;
+  else if (icon) desc = { 50: '天晴', 51: '天晴', 52: '短暫時間有陽光', 53: '短暫時間有陽光，有幾陣驟雨', 54: '短暫時間有陽光，有幾陣驟雨', 60: '多雲', 61: '陰', 62: '微雨', 63: '有雨', 64: '大雨', 65: '有雷暴', 66: '有雷暴', 70: '有雨', 90: '天晴酷熱', 92: '多雲' }[icon] || '多雲';
+  $('heroDesc').textContent = desc;
+  if (hko) {
+    $('heroTemp').textContent = hko.value;
+    $('heroPlace').textContent = '香港';
+  }
+  var today = state.fnd && state.fnd.weatherForecast && state.fnd.weatherForecast[0];
+  if (today) {
+    $('heroHL').textContent = '最高 ' + today.forecastMaxtemp.value + '° / 最低 ' + today.forecastMintemp.value + '°';
+    $('wind').textContent = today.forecastWind || '--';
+  }
+  if (r.updateTime) $('heroUpdated').textContent = '更新時間：' + fmtTime(r.updateTime);
+  var hum = (r.humidity && r.humidity.data && r.humidity.data[0]) || null;
+  if (hum) { $('humidity').textContent = hum.value + '%'; $('humiditySub').textContent = hum.unit ? '' : ''; }
+  var rain = (r.rainfall && r.rainfall.data) || [];
+  var maxRain = null;
+  rain.forEach(function (x) { if (x.max != null && (maxRain === null || x.max > maxRain)) maxRain = x.max; });
+  $('rainfall').textContent = maxRain == null ? '0 毫米' : maxRain + ' 毫米';
+  var uv = (r.uvindex && r.uvindex.data && r.uvindex.data[0]) || null;
+  if (uv && uv.value != null && uv.value !== '') { $('uv').textContent = uv.value; $('uvDesc').textContent = uv.desc || ''; }
+  else { $('uv').textContent = '—'; $('uvDesc').textContent = '夜間無紫外線數據'; }
+  var sea = (r.seaTemp && r.seaTemp.data && r.seaTemp.data[0]) || null;
+  if (sea && sea.value != null) {
+    $('seaCard').style.display = '';
+    $('seaTemp').textContent = sea.value + '°C';
+    $('seaPlace').textContent = sea.place || '';
+  } else { $('seaCard').style.display = 'none'; }
+  var sun = sunTimes(new Date());
+  if (sun.rise) $('sunrise').textContent = sun.rise;
+  if (sun.set) $('sunset').textContent = sun.set;
+  renderDistricts(temps);
+  var flw = state.flw;
+  if (flw) {
+    var txt = flw.forecastDesc || flw.generalSituation || '';
+    if (flw.outlook) txt += '\n\n展望：' + flw.outlook;
+    $('flwText').textContent = txt || '暫無預報文字。';
+    if (flw.updateTime) $('flwUpdated').textContent = '更新時間：' + fmtTime(flw.updateTime);
+    $('locForecast').textContent = txt || '—';
+  }
+}
+
+var heroStation = '香港天文台';
+function renderDistricts(temps) {
+  var picker = $('stationPicker');
+  var prev = picker.value || heroStation;
+  picker.innerHTML = '';
+  temps.forEach(function (t) {
+    var o = document.createElement('option');
+    o.value = t.place; o.textContent = t.place + ' ' + t.value + '°C';
+    picker.appendChild(o);
+  });
+  if (temps.some(function (t) { return t.place === prev; })) picker.value = prev;
+  else if (temps.length) picker.value = temps[0].place;
+  var list = $('districtList');
+  list.innerHTML = '';
+  temps.slice(0, 12).forEach(function (t) {
+    var d = document.createElement('div');
+    d.className = 'kv';
+    d.innerHTML = '<span>' + esc(t.place) + '</span><b>' + esc(t.value) + '°C</b>';
+    list.appendChild(d);
+  });
+  if (temps.length > 12) {
+    var more = document.createElement('p');
+    more.className = 'note';
+    more.textContent = '另有 ' + (temps.length - 12) + ' 個測站，請用上面選單查看。';
+    list.appendChild(more);
+  }
+}
+$('stationPicker').addEventListener('change', function () {
+  var temps = (state.rhr && state.rhr.temperature && state.rhr.temperature.data) || [];
+  var t = temps.filter(function (x) { return x.place === this.value; }.bind(this))[0];
+  if (t) {
+    heroStation = t.place;
+    $('heroTemp').textContent = t.value;
+    $('heroPlace').textContent = t.place;
+  }
+});
+
+function renderForecast() {
+  var f = state.fnd;
+  if (!f || !f.weatherForecast) { $('forecastList').innerHTML = '<p class="muted">暫無預報數據。</p>'; return; }
+  var days = f.weatherForecast;
+  var lo = Math.min.apply(null, days.map(function (d) { return d.forecastMintemp.value; }));
+  var hi = Math.max.apply(null, days.map(function (d) { return d.forecastMaxtemp.value; }));
+  var span = Math.max(1, hi - lo);
+  var html = '';
+  days.forEach(function (d, i) {
+    var dateStr = String(d.forecastDate);
+    var md = dateStr.slice(4, 6) + '/' + dateStr.slice(6, 8);
+    var left = ((d.forecastMintemp.value - lo) / span * 100).toFixed(1);
+    var width = ((d.forecastMaxtemp.value - d.forecastMintemp.value) / span * 100).toFixed(1);
+    html += '<div class="fday"><div class="d">' + esc(i === 0 ? '今日' : d.week) + ' ' + esc(md) + '</div>' +
+      '<div class="w">' + esc(d.forecastWeather || '') + '</div>' +
+      '<div class="bar"><i style="left:' + left + '%;width:' + Math.max(4, width) + '%"></i></div>' +
+      '<div class="t">' + esc(d.forecastMintemp.value) + '° / ' + esc(d.forecastMaxtemp.value) + '°</div></div>';
+  });
+  $('forecastList').innerHTML = html;
+}
+
+function renderWarnings() {
+  var ws = state.warnsum || {};
+  var wi = state.warnInfo || {};
+  var active = [];
+  Object.keys(ws).forEach(function (code) {
+    var w = ws[code];
+    if (!w) return;
+    var detail = wi[code] || {};
+    var contents = (detail.contents || []).join('\n');
+    var cls = 'grey';
+    if (code === 'WTCSGNL') {
+      cls = { '1': 'blue', '3': 'amber', '8': 'red', '9': 'red', '10': 'black' }[String(w.code)] || 'blue';
+    } else if (code === 'WRAINA' || code === 'WRAINR' || code === 'WRAINB') {
+      cls = { WRAINA: 'amber', WRAINR: 'red', WRAINB: 'black' }[code];
+    } else if (code === 'WFIRER' || code === 'WHOT' || code === 'WTSUNAMI') cls = 'red';
+    else if (code === 'WTS' || code === 'WMSGNL' || code === 'WFIREY' || code === 'WL') cls = 'amber';
+    else if (code === 'WCOLD' || code === 'WFROST' || code === 'WFN') cls = 'blue';
+    var name = w.name || code;
+    if (w.code) name += '（' + w.code + '）';
+    active.push({ code: code, cls: cls, name: name, issue: w.issueTime || detail.issueTime, update: w.updateTime || detail.updateTime, contents: contents });
+  });
+  var listEl = $('warnList');
+  if (!active.length) {
+    listEl.innerHTML = '<p style="font-size:16px;font-weight:600">現時無生效警告</p>' +
+      '<p class="note">天文台現時無發出任何警告信號。</p>';
+  } else {
+    listEl.innerHTML = active.map(function (a) {
+      var tip = a.contents ? '<div class="tip">' + esc(a.contents).replace(/\n/g, '<br>') + '</div>'
+        : '<div class="tip">' + esc(PRECAUTIONS[a.code] || '留意天文台最新消息。') + '</div>';
+      return '<div class="warn ' + a.cls + '"><div class="t">' + esc(a.name) + '</div>' +
+        '<div class="time">發出：' + esc(fmtTime(a.issue)) + (a.update ? '　更新：' + esc(fmtTime(a.update)) : '') + '</div>' + tip + '</div>';
+    }).join('');
+  }
+  var ov = $('warnOverview');
+  var rows = WARNING_TYPES.map(function (t) {
+    var on = false, sigLabel = '';
+    if (t.code === 'WTCSGNL') {
+      var w = ws.WTCSGNL;
+      if (w && String(w.code) === t.sig) { on = true; sigLabel = '生效中'; }
+      else if (w && t.sig === 'other' && ['1', '3', '8', '9', '10'].indexOf(String(w.code)) === -1) { on = true; sigLabel = '生效中'; }
+    } else if (ws[t.code]) { on = true; sigLabel = '生效中'; }
+    return '<div class="sig"><span>' + esc(t.label) + '</span><span class="st ' + (on ? 'on' : 'off') + '">' + (on ? sigLabel : '未生效') + '</span></div>';
+  }).join('');
+  ov.innerHTML = '<h2 style="margin-top:14px">全部警告信號一覽</h2>' + rows;
+}
+
+function renderCyclone() {
+  var tcSignal = state.warnsum && state.warnsum.WTCSGNL;
+  var tcMsg = (state.rhr && state.rhr.tcmessage) || (state.flw && state.flw.tcInfo) || '';
+  if (typeof tcMsg !== 'string') tcMsg = '';
+  var xmlList = state.tcXml || [];
+  if (xmlList.length) {
+    $('tcStatus').textContent = '現時有 ' + xmlList.length + ' 個熱帶氣旋';
+    $('tcBody').innerHTML = '<div class="card"><div class="loading">載入路徑資料中…</div></div>';
+    xmlList.forEach(function (c) { renderCycloneTrack(c); });
+    return;
+  }
+  if (tcSignal) {
+    var sigName = (tcSignal.name || '熱帶氣旋警告信號') + '（' + tcSignal.code + '）';
+    $('tcStatus').textContent = sigName + '生效中';
+    $('tcUpdated').textContent = '發出：' + fmtTime(tcSignal.issueTime);
+    $('tcBody').innerHTML = '<div class="card"><h2>' + esc(sigName) + '</h2>' +
+      (tcMsg ? '<p>' + esc(tcMsg) + '</p>' : '') +
+      '<p class="note">完整路徑圖請去天文台網站查看（瀏覽器安全限制，呢個網頁唔可以直接讀取天文台網站嘅路徑圖數據）。</p>' +
+      '<p style="margin-top:10px"><a href="https://www.hko.gov.hk/tc/tc.htm" target="_blank" rel="noopener" style="color:#fff;font-weight:700">去天文台睇熱帶氣旋路徑 →</a></p></div>';
+    return;
+  }
+  if (tcMsg) {
+    $('tcStatus').textContent = '天文台有熱帶氣旋消息';
+    $('tcBody').innerHTML = '<div class="card"><h2>熱帶氣旋消息</h2><p>' + esc(tcMsg) + '</p>' +
+      '<p class="note">現時無熱帶氣旋警告信號生效。</p></div>';
+    return;
+  }
+  $('tcStatus').textContent = '現時西北太平洋及南海無熱帶氣旋影響香港';
+  $('tcUpdated').textContent = state.rhr && state.rhr.updateTime ? '資料更新：' + fmtTime(state.rhr.updateTime) : '';
+  $('tcBody').innerHTML = '<div class="card"><p>天文台現時無發出熱帶氣旋警告信號，亦無熱帶氣旋消息。</p>' +
+    '<p class="note">資料來源：香港天文台開放數據（警告摘要、即時天氣報告及本地預報）。如有熱帶氣旋形成或接近，呢頁會顯示警告信號同埋相關消息。</p></div>';
+}
+
+/* 嘗試讀取天文台網站嘅熱帶氣旋列表 XML（可能因 CORS 被瀏覽器阻擋，失敗時靜默用上面嘅後備方案） */
+function fetchTcListXml() {
+  return fetch('https://www.hko.gov.hk/wxinfo/currwx/tc_list.xml')
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+    .then(function (txt) {
+      var doc = new DOMParser().parseFromString(txt, 'text/xml');
+      var nodes = doc.getElementsByTagName('TropicalCyclone');
+      var out = [];
+      for (var i = 0; i < nodes.length; i++) {
+        var id = textOf(nodes[i], 'TropicalCycloneID');
+        var zh = textOf(nodes[i], 'TropicalCycloneChineseName');
+        var en = textOf(nodes[i], 'TropicalCycloneEnglishName');
+        if (id) out.push({ id: id, name: zh || en || '熱帶氣旋' });
+      }
+      return out;
+    })
+    .catch(function () { return null; });
+}
+function textOf(parent, tag) {
+  var el = parent.getElementsByTagName(tag)[0];
+  return el ? (el.textContent || '').trim() : '';
+}
+function trackPoints(doc, tag) {
+  var nodes = doc.getElementsByTagName(tag), out = [];
+  for (var i = 0; i < nodes.length; i++) {
+    var lat = parseFloat(textOf(nodes[i], 'Latitude')), lon = parseFloat(textOf(nodes[i], 'Longitude'));
+    if (isNaN(lat) || isNaN(lon)) continue;
+    out.push({
+      lat: lat, lon: lon,
+      intensity: textOf(nodes[i], 'Intensity'),
+      wind: textOf(nodes[i], 'MaximumWind'),
+      time: textOf(nodes[i], 'Time')
+    });
+  }
+  return out;
+}
+function renderCycloneTrack(c) {
+  fetch('https://www.hko.gov.hk/wxinfo/currwx/hko_tctrack_' + c.id + '.xml')
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+    .then(function (txt) {
+      var doc = new DOMParser().parseFromString(txt, 'text/xml');
+      var past = trackPoints(doc, 'PastInformation');
+      var now = trackPoints(doc, 'AnalysisInformation')[0];
+      var fc = trackPoints(doc, 'ForecastInformation');
+      var name = textOf(doc, 'TropicalCycloneName') || c.name;
+      var pts = past.concat(now ? [now] : [], fc);
+      var html = '<div class="card"><h2>' + esc(name) + '</h2>';
+      if (pts.length) {
+        html += trackSvg(past, now, fc);
+        if (now) {
+          var dist = haversineKm(22.32, 114.17, now.lat, now.lon);
+          html += '<div class="kv"><span>現時位置</span><b>' + now.lat.toFixed(1) + '°N, ' + now.lon.toFixed(1) + '°E</b></div>' +
+            '<div class="kv"><span>距離香港</span><b>約 ' + Math.round(dist) + ' 公里</b></div>';
+          if (now.intensity) html += '<div class="kv"><span>強度</span><b>' + esc(now.intensity) + '</b></div>';
+          if (now.wind) html += '<div class="kv"><span>中心最高風速</span><b>' + esc(now.wind) + '</b></div>';
+          if (now.time) html += '<div class="kv"><span>資料時間</span><b>' + esc(fmtTime(now.time)) + '</b></div>';
+        }
+        if (fc.length) html += '<p class="note">實線：過去路徑；紅色虛線：預測路徑；★：香港。</p>';
+      } else {
+        html += '<p>未能讀取呢個熱帶氣旋嘅路徑座標。</p>';
+      }
+      html += '<p style="margin-top:10px"><a href="https://www.hko.gov.hk/tc/tc.htm" target="_blank" rel="noopener" style="color:#fff;font-weight:700">去天文台睇完整路徑圖 →</a></p></div>';
+      var body = $('tcBody');
+      var loading = body.querySelector('.loading');
+      if (loading) body.innerHTML = html; else body.innerHTML += html;
+    })
+    .catch(function () {
+      var body = $('tcBody');
+      var loading = body.querySelector('.loading');
+      var html = '<div class="card"><h2>' + esc(c.name) + '</h2><p>未能直接讀取路徑圖數據。</p>' +
+        '<p style="margin-top:10px"><a href="https://www.hko.gov.hk/tc/tc.htm" target="_blank" rel="noopener" style="color:#fff;font-weight:700">去天文台睇熱帶氣旋路徑 →</a></p></div>';
+      if (loading) body.innerHTML = html; else body.innerHTML += html;
+    });
+}
+function trackSvg(past, now, fc) {
+  var all = past.concat(now ? [now] : [], fc, [{ lat: 22.32, lon: 114.17 }]);
+  var lats = all.map(function (p) { return p.lat; }), lons = all.map(function (p) { return p.lon; });
+  var minLat = Math.min.apply(null, lats) - 1, maxLat = Math.max.apply(null, lats) + 1;
+  var minLon = Math.min.apply(null, lons) - 1, maxLon = Math.max.apply(null, lons) + 1;
+  function xy(p) {
+    return [((p.lon - minLon) / (maxLon - minLon) * 300 + 10).toFixed(1),
+      (200 - (p.lat - minLat) / (maxLat - minLat) * 180).toFixed(1)];
+  }
+  function line(pts, attrs) {
+    if (pts.length < 2) return '';
+    return '<polyline points="' + pts.map(function (p) { var q = xy(p); return q[0] + ',' + q[1]; }).join(' ') + '" fill="none" ' + attrs + '/>';
+  }
+  var s = '<svg class="tcmap" viewBox="0 0 320 210" xmlns="http://www.w3.org/2000/svg" style="background:rgba(0,20,50,.45)">';
+  var pastAll = past.concat(now ? [now] : []);
+  s += line(pastAll, 'stroke="#ffffff" stroke-width="2"');
+  if (now && fc.length) s += line([now].concat(fc), 'stroke="#ff6b6b" stroke-width="2" stroke-dasharray="6 4"');
+  past.forEach(function (p) { var q = xy(p); s += '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="2.5" fill="#fff"/>'; });
+  if (now) { var q = xy(now); s += '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="5" fill="#ffd166" stroke="#fff" stroke-width="1.5"/>'; }
+  fc.forEach(function (p) { var q = xy(p); s += '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="2.5" fill="#ff6b6b"/>'; });
+  var hk = xy({ lat: 22.32, lon: 114.17 });
+  s += '<text x="' + hk[0] + '" y="' + (parseFloat(hk[1]) - 8) + '" fill="#fff" font-size="13" text-anchor="middle">★ 香港</text>';
+  s += '<circle cx="' + hk[0] + '" cy="' + hk[1] + '" r="3.5" fill="#ffd166" stroke="#fff"/>';
+  return s + '</svg>';
+}
+
+var lastOk = null;
+function loadAll() {
+  $('errbar').style.display = 'none';
+  return Promise.allSettled([
+    api('rhrread'), api('fnd'), api('flw'), api('warnsum'), api('warningInfo'), fetchTcListXml()
+  ]).then(function (res) {
+    var failed = [];
+    if (res[0].status === 'fulfilled') state.rhr = res[0].value; else failed.push('即時天氣');
+    if (res[1].status === 'fulfilled') state.fnd = res[1].value; else failed.push('九日預報');
+    if (res[2].status === 'fulfilled') state.flw = res[2].value; else failed.push('預報文字');
+    if (res[3].status === 'fulfilled') state.warnsum = res[3].value; else failed.push('警告');
+    if (res[4].status === 'fulfilled') state.warnInfo = res[4].value; else failed.push('警告詳情');
+    /* 熱帶氣旋列表 XML 可能因 CORS 被瀏覽器阻擋：失敗唔當錯誤，renderCyclone 會用警告信號同消息做後備 */
+    if (res[5].status === 'fulfilled') state.tcXml = res[5].value;
+    if (state.rhr) { renderCurrent(); renderWarnings(); renderForecast(); renderCyclone(); lastOk = new Date(); }
+    if (failed.length) {
+      $('errtext').textContent = '未能更新：' + failed.join('、') + '。' + (lastOk ? '顯示緊上次成功更新嘅資料（' + lastOk.toLocaleTimeString('zh-HK') + '）。' : '請檢查網絡後重試。');
+      $('errbar').style.display = 'block';
+    }
+  }).catch(function () {
+    $('errtext').textContent = '網絡連線失敗，未能取得天文台數據。';
+    $('errbar').style.display = 'block';
+  });
+}
+
+/* 現時位置 */
+function locate() {
+  if (!navigator.geolocation) { $('locMsg').textContent = '呢部裝置不支援定位。'; return; }
+  $('locMsg').textContent = '定位中…';
+  navigator.geolocation.getCurrentPosition(function (pos) {
+    var lat = pos.coords.latitude, lon = pos.coords.longitude;
+    var temps = (state.rhr && state.rhr.temperature && state.rhr.temperature.data) || [];
+    var best = null, bestD = Infinity;
+    temps.forEach(function (t) {
+      var s = stationCoord(t.place);
+      if (!s) return;
+      var d = haversineKm(lat, lon, s[1], s[2]);
+      if (d < bestD) { bestD = d; best = t; }
+    });
+    if (best) {
+      $('locTemp').textContent = best.value;
+      $('locStation').textContent = '最近測站：' + best.place;
+      $('locDist').textContent = '距離約 ' + bestD.toFixed(1) + ' 公里（測站座標為約數）';
+      $('locMsg').textContent = '已用 GPS 搵到最近嘅天文台測站。';
+    } else {
+      $('locMsg').textContent = '搵唔到附近測站，請稍後再試。';
+    }
+  }, function (err) {
+    $('locMsg').textContent = err.code === 1
+      ? '定位被拒絕。請喺 Safari 嘅網站設定入面畀返位置權限，或者直接用第一頁嘅各區氣溫揀地區。'
+      : '定位失敗（' + (err.message || '未知原因') + '），請稍後再試。';
+  }, { timeout: 10000 });
+}
+
+/* 頁面切換 */
+var pager = $('pager');
+var dots = Array.prototype.slice.call(document.querySelectorAll('#dots button'));
+function goPage(i) { pager.scrollTo({ left: i * pager.clientWidth, behavior: 'smooth' }); }
+dots.forEach(function (b) { b.addEventListener('click', function () { goPage(parseInt(b.dataset.page, 10)); }); });
+pager.addEventListener('scroll', function () {
+  var i = Math.round(pager.scrollLeft / pager.clientWidth);
+  dots.forEach(function (b, j) { b.classList.toggle('active', j === i); });
+  if (i === 1 && $('locTemp').textContent === '--' && state.rhr) locate();
+}, { passive: true });
+
+$('refreshBtn1').addEventListener('click', loadAll);
+$('refreshBtn3').addEventListener('click', loadAll);
+$('retryBtn').addEventListener('click', loadAll);
+$('locBtn').addEventListener('click', locate);
+$('guideDismiss').addEventListener('click', function () {
+  $('guide').style.display = 'none';
+  try { localStorage.setItem('hkweather-guide-dismissed', '1'); } catch (e) {}
+});
+try { if (localStorage.getItem('hkweather-guide-dismissed') === '1') $('guide').style.display = 'none'; } catch (e) {}
+
+loadAll();
+setInterval(loadAll, 10 * 60 * 1000);
+</script>
+</body>
+</html>
