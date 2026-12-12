@@ -176,6 +176,14 @@ select option { color: #111; }
 .kv { display: flex; justify-content: space-between; padding: 7px 0; border-top: 1px solid rgba(255,255,255,.18); font-size: 15px; }
 .kv:first-of-type { border-top: none; }
 .kv b { font-variant-numeric: tabular-nums; text-align: right; }
+.hourly { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.hourly::-webkit-scrollbar { display: none; }
+.hour { flex: 0 0 50px; text-align: center; }
+.hour .ht { font-size: 12px; opacity: .85; white-space: nowrap; }
+.hour .hcol { position: relative; height: 46px; margin: 6px auto 4px; width: 16px; background: rgba(255,255,255,.18); border-radius: 8px; overflow: hidden; }
+.hour .hcol i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg, #a8d8f8, #4da3ff); border-radius: 8px; }
+.hour .hp { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hour .hp.dry { opacity: .55; font-weight: 400; }
 </style>
 </head>
 <body>
@@ -209,7 +217,13 @@ select option { color: #111; }
     <div class="card">
       <h2>九日天氣預報</h2>
       <div id="forecastList"><div class="loading">載入預報中…</div></div>
-      <p class="note">天文台不提供逐小時預報，所以呢度只顯示每日預報。</p>
+      <p class="note">天文台只提供每日降雨概率；逐小時降雨機率見下，屬 Open-Meteo 數據。</p>
+    </div>
+
+    <div class="card">
+      <h2>逐小時降雨機率</h2>
+      <div id="hourlyRain"><div class="loading">載入逐小時降雨機率中…</div></div>
+      <p class="note">未來 24 小時 · 數據來源：Open-Meteo（非天文台數據）</p>
     </div>
 
     <div class="grid">
@@ -473,7 +487,7 @@ function renderCurrent() {
     $('heroHL').textContent = '最高 ' + today.forecastMaxtemp.value + '° / 最低 ' + today.forecastMintemp.value + '°';
     $('wind').textContent = today.forecastWind || '--';
   }
-  if (r.updateTime) { $('heroUpdated').textContent = '更新時間：' + fmtTime(r.updateTime); $('footerUpdated').textContent = '資料來源：香港天文台開放數據 · 最後更新：' + fmtTime(r.updateTime); }
+  if (r.updateTime) { $('heroUpdated').textContent = '更新時間：' + fmtTime(r.updateTime); $('footerUpdated').textContent = '資料來源：香港天文台開放數據 · 逐小時降雨機率：Open-Meteo（非天文台數據） · 最後更新：' + fmtTime(r.updateTime); }
   var hum = (r.humidity && r.humidity.data && r.humidity.data[0]) || null;
   if (hum) { $('humidity').textContent = hum.value + '%'; $('humiditySub').textContent = hum.unit ? '' : ''; }
   var rain = (r.rainfall && r.rainfall.data) || [];
@@ -795,11 +809,73 @@ function trackSvg(past, now, fc) {
   return s + '</svg>';
 }
 
+/* 逐小時降雨機率：Open-Meteo 公開 API（非天文台數據，免費免 key） */
+function fetchHourlyRain() {
+  var url = 'https://api.open-meteo.com/v1/forecast?latitude=22.32&longitude=114.17' +
+    '&hourly=precipitation_probability&timezone=Asia%2FHong_Kong&forecast_days=2';
+  return fetch(url).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (j) {
+      var h = j && j.hourly;
+      if (!h || !Array.isArray(h.time) || !Array.isArray(h.precipitation_probability) ||
+          h.time.length !== h.precipitation_probability.length || !h.time.length) {
+        throw new Error('Open-Meteo 回應格式異常');
+      }
+      return h;
+    });
+}
+function hkNowHourKey() {
+  /* 以香港時間計而家嗰個鐘，格式同 Open-Meteo time 一致（YYYY-MM-DDTHH:00） */
+  var parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Hong_Kong', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', hourCycle: 'h23'
+  }).formatToParts(new Date());
+  var v = {};
+  parts.forEach(function (p) { v[p.type] = p.value; });
+  return v.year + '-' + v.month + '-' + v.day + 'T' + v.hour + ':00';
+}
+function renderHourlyRain(h) {
+  var el = $('hourlyRain');
+  if (!h) {
+    el.innerHTML = '<p class="muted">暫時未能提供逐小時降雨機率，請稍後再試。</p>';
+    return;
+  }
+  var nowKey = hkNowHourKey();
+  var start = h.time.indexOf(nowKey);
+  if (start < 0) {
+    start = 0;
+    while (start < h.time.length && h.time[start] < nowKey) start++;
+    if (start >= h.time.length) start = Math.max(0, h.time.length - 24);
+  }
+  var items = [];
+  for (var i = start; i < Math.min(h.time.length, start + 24); i++) {
+    items.push({ time: h.time[i], pct: h.precipitation_probability[i] });
+  }
+  if (!items.length || items.every(function (x) { return x.pct == null; })) {
+    el.innerHTML = '<p class="muted">暫時未能提供逐小時降雨機率，請稍後再試。</p>';
+    return;
+  }
+  var html = '<div class="hourly">';
+  items.forEach(function (x, idx) {
+    var label = idx === 0 ? '現在' : x.time.slice(11, 13) + ':00';
+    if (idx > 0 && x.time.slice(11, 13) === '00') label = x.time.slice(8, 10) + '/' + x.time.slice(5, 7);
+    if (x.pct == null) {
+      html += '<div class="hour"><div class="ht">' + esc(label) + '</div>' +
+        '<div class="hcol"></div><div class="hp dry">—</div></div>';
+    } else {
+      var pct = Math.max(0, Math.min(100, Math.round(x.pct)));
+      html += '<div class="hour"><div class="ht">' + esc(label) + '</div>' +
+        '<div class="hcol"><i style="height:' + pct + '%"></i></div>' +
+        '<div class="hp' + (pct === 0 ? ' dry' : '') + '">💧' + pct + '%</div></div>';
+    }
+  });
+  el.innerHTML = html + '</div>';
+}
+
 var lastOk = null;
 function loadAll() {
   $('errbar').style.display = 'none';
   return Promise.allSettled([
-    api('rhrread'), api('fnd'), api('flw'), api('warnsum'), api('warningInfo'), fetchTcListXml()
+    api('rhrread'), api('fnd'), api('flw'), api('warnsum'), api('warningInfo'), fetchTcListXml(), fetchHourlyRain()
   ]).then(function (res) {
     var failed = [];
     if (res[0].status === 'fulfilled') state.rhr = res[0].value; else failed.push('即時天氣');
@@ -809,6 +885,8 @@ function loadAll() {
     if (res[4].status === 'fulfilled') state.warnInfo = res[4].value; else failed.push('警告詳情');
     /* 熱帶氣旋列表 XML 可能因 CORS 被瀏覽器阻擋：失敗唔當錯誤，renderCyclone 會用警告信號同消息做後備 */
     if (res[5].status === 'fulfilled') state.tcXml = res[5].value;
+    /* 逐小時降雨機率（Open-Meteo，非天文台）：失敗只喺卡內顯示未能提供，唔當成天文台數據錯誤 */
+    renderHourlyRain(res[6].status === 'fulfilled' ? res[6].value : null);
     if (state.rhr) { renderCurrent(); renderWarnings(); renderForecast(); renderCyclone(); lastOk = new Date(); }
     if (failed.length) {
       $('errtext').textContent = '未能更新：' + failed.join('、') + '。' + (lastOk ? '顯示緊上次成功更新嘅資料（' + lastOk.toLocaleTimeString('zh-HK') + '）。' : '請檢查網絡後重試。');
