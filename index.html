@@ -14,13 +14,26 @@
 <link rel="icon" href="apple-touch-icon.png">
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html { height: 100%; height: -webkit-fill-available; }
 html, body { height: 100%; }
 body {
   font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
   color: #fff; overflow: hidden; background: #1b3a6b;
+  /* iOS standalone: 100% height can stop short of the physical screen
+     bottom, leaving a solid band. dvh tracks the real visible height. */
+  min-height: 100vh;
+  min-height: -webkit-fill-available;
+  min-height: 100dvh;
+  height: 100vh;
+  height: 100dvh;
 }
 #sky {
   position: fixed; inset: 0; z-index: 0;
+  /* lvh = large viewport height: covers the full screen including the
+     bottom safe area even when the layout viewport reports short. */
+  height: 100vh;
+  height: 100lvh;
+  min-height: -webkit-fill-available;
   background: linear-gradient(180deg, #1b3a6b 0%, #2f6db3 55%, #7db4dd 100%);
   transition: background 1s ease;
 }
@@ -51,7 +64,10 @@ body {
 #sky.rain-day .rain, #sky.rain-night .rain, #sky.thunder .rain { display: block; }
 
 #pager {
-  position: relative; z-index: 1; height: 100%;
+  position: relative; z-index: 1;
+  height: 100%;
+  height: -webkit-fill-available;
+  height: 100dvh;
   display: flex; overflow-x: auto; overflow-y: hidden;
   scroll-snap-type: x mandatory; scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
