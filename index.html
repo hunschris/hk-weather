@@ -2,6 +2,7 @@
 <html lang="zh-HK">
 <head>
 <meta charset="utf-8">
+<!-- hk-weather build 2026-12-12-band2: full-screen fix + forecast label fix -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>香港天氣</title>
 <meta name="description" content="香港天氣：天文台即時天氣、九日預報、警告及熱帶氣旋路徑">
@@ -12,41 +13,69 @@
 <meta name="apple-mobile-web-app-title" content="香港天氣">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="apple-touch-icon.png">
+<script>
+/* iOS home-screen (standalone) mode can report a layout viewport shorter
+   than the physical screen, leaving a solid band at the bottom. In
+   standalone mode use the real screen height; in a normal browser leave
+   the CSS 100dvh default so toolbars never cover content. */
+(function () {
+  function fitAppHeight() {
+    var standalone = window.navigator.standalone === true ||
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    if (!standalone) {
+      document.documentElement.style.removeProperty('--app-height');
+      return;
+    }
+    var portrait = window.innerHeight >= window.innerWidth;
+    var screenH = portrait
+      ? Math.max(window.screen.width, window.screen.height)
+      : Math.min(window.screen.width, window.screen.height);
+    var h = Math.max(window.innerHeight, screenH);
+    document.documentElement.style.setProperty('--app-height', h + 'px');
+  }
+  window.__fitAppHeight = fitAppHeight;
+  fitAppHeight();
+  window.addEventListener('resize', fitAppHeight);
+  window.addEventListener('orientationchange', function () { setTimeout(fitAppHeight, 100); });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', fitAppHeight);
+  document.addEventListener('DOMContentLoaded', function () {
+    fitAppHeight(); setTimeout(fitAppHeight, 300); setTimeout(fitAppHeight, 1000);
+  });
+})();
+</script>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-html { height: 100%; height: -webkit-fill-available; }
-html, body { height: 100%; }
+:root { --app-height: 100dvh; }
+html { height: var(--app-height); }
+html, body { height: var(--app-height); }
 body {
   font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
-  color: #fff; overflow: hidden; background: #1b3a6b;
-  /* iOS standalone: 100% height can stop short of the physical screen
-     bottom, leaving a solid band. dvh tracks the real visible height. */
-  min-height: 100vh;
-  min-height: -webkit-fill-available;
-  min-height: 100dvh;
-  height: 100vh;
-  height: 100dvh;
+  color: #fff; overflow: hidden;
+  /* Gradient on html/body as well as #sky: if the iOS standalone layout
+     viewport reports shorter than the physical screen, the exposed area
+     shows the same sky gradient extending, never a solid band. */
+  background: linear-gradient(180deg, #1b3a6b 0%, #2f6db3 55%, #7db4dd 100%);
+  min-height: var(--app-height);
+  height: var(--app-height);
 }
 #sky {
-  position: fixed; inset: 0; z-index: 0;
-  /* lvh = large viewport height: covers the full screen including the
-     bottom safe area even when the layout viewport reports short. */
-  height: 100vh;
-  height: 100lvh;
-  min-height: -webkit-fill-available;
+  position: fixed; top: 0; left: 0; right: 0; z-index: 0;
+  height: var(--app-height);
+  min-height: 100vh;
+  min-height: 100lvh;
   background: linear-gradient(180deg, #1b3a6b 0%, #2f6db3 55%, #7db4dd 100%);
   transition: background 1s ease;
 }
-#sky.sunny-day { background: linear-gradient(180deg, #1d5fc4 0%, #3d84d8 35%, #79b4e8 70%, #a8d0f0 100%); }
-#sky.clear-night { background: linear-gradient(180deg, #050d1f 0%, #0b1e3f 55%, #1b3a6b 100%); }
-#sky.cloudy-day { background: linear-gradient(180deg, #4a6f8f 0%, #6d8fa8 55%, #a9bfcd 100%); }
-#sky.cloudy-night { background: linear-gradient(180deg, #101d38 0%, #22365c 55%, #3a5480 100%); }
-#sky.rain-day { background: linear-gradient(180deg, #33506b 0%, #4d6d85 55%, #7d97a8 100%); }
-#sky.rain-night { background: linear-gradient(180deg, #0d1626 0%, #1d2c42 60%, #33475e 100%); }
-#sky.thunder { background: linear-gradient(180deg, #1a2038 0%, #2c3550 55%, #5a6a8c 100%); }
-#sky.fog-day { background: linear-gradient(180deg, #6b7c8a 0%, #8a9aa8 55%, #b8c4cc 100%); }
-#sky.fog-night { background: linear-gradient(180deg, #1c2733 0%, #2c3a48 55%, #46586a 100%); }
-#sky.hot { background: linear-gradient(180deg, #c96a1e 0%, #e09a4e 50%, #f2c979 100%); }
+html.sunny-day, body.sunny-day, body.sunny-day #sky { background: linear-gradient(180deg, #1d5fc4 0%, #3d84d8 35%, #79b4e8 70%, #a8d0f0 100%); }
+html.clear-night, body.clear-night, body.clear-night #sky { background: linear-gradient(180deg, #050d1f 0%, #0b1e3f 55%, #1b3a6b 100%); }
+html.cloudy-day, body.cloudy-day, body.cloudy-day #sky { background: linear-gradient(180deg, #4a6f8f 0%, #6d8fa8 55%, #a9bfcd 100%); }
+html.cloudy-night, body.cloudy-night, body.cloudy-night #sky { background: linear-gradient(180deg, #101d38 0%, #22365c 55%, #3a5480 100%); }
+html.rain-day, body.rain-day, body.rain-day #sky { background: linear-gradient(180deg, #33506b 0%, #4d6d85 55%, #7d97a8 100%); }
+html.rain-night, body.rain-night, body.rain-night #sky { background: linear-gradient(180deg, #0d1626 0%, #1d2c42 60%, #33475e 100%); }
+html.thunder, body.thunder, body.thunder #sky { background: linear-gradient(180deg, #1a2038 0%, #2c3550 55%, #5a6a8c 100%); }
+html.fog-day, body.fog-day, body.fog-day #sky { background: linear-gradient(180deg, #6b7c8a 0%, #8a9aa8 55%, #b8c4cc 100%); }
+html.fog-night, body.fog-night, body.fog-night #sky { background: linear-gradient(180deg, #1c2733 0%, #2c3a48 55%, #46586a 100%); }
+html.hot, body.hot, body.hot #sky { background: linear-gradient(180deg, #c96a1e 0%, #e09a4e 50%, #f2c979 100%); }
 #sky .layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; display: none; }
 #sky .sun-glow { background: radial-gradient(circle at 50% 22%, rgba(255, 238, 170, .5), rgba(255, 238, 170, 0) 55%); }
 #sky .clouds i { position: absolute; background: rgba(255,255,255,.16); border-radius: 50%; filter: blur(22px); animation: drift 70s linear infinite; }
@@ -58,16 +87,14 @@ body {
 @keyframes twinkle { from { opacity: .55; } to { opacity: 1; } }
 #sky .rain { background-image: repeating-linear-gradient(115deg, transparent 0 14px, rgba(255,255,255,.28) 14px 15px, transparent 15px 30px); background-size: 200% 200%; animation: rainfall .8s linear infinite; }
 @keyframes rainfall { from { background-position: 0 -120px; } to { background-position: -60px 120px; } }
-#sky.sunny-day .sun-glow, #sky.hot .sun-glow { display: block; }
-#sky.cloudy-day .clouds, #sky.cloudy-night .clouds, #sky.rain-day .clouds, #sky.rain-night .clouds, #sky.thunder .clouds, #sky.fog-day .clouds, #sky.fog-night .clouds { display: block; }
-#sky.clear-night .stars, #sky.cloudy-night .stars { display: block; }
-#sky.rain-day .rain, #sky.rain-night .rain, #sky.thunder .rain { display: block; }
+body.sunny-day #sky .sun-glow, body.hot #sky .sun-glow { display: block; }
+body.cloudy-day #sky .clouds, body.cloudy-night #sky .clouds, body.rain-day #sky .clouds, body.rain-night #sky .clouds, body.thunder #sky .clouds, body.fog-day #sky .clouds, body.fog-night #sky .clouds { display: block; }
+body.clear-night #sky .stars, body.cloudy-night #sky .stars { display: block; }
+body.rain-day #sky .rain, body.rain-night #sky .rain, body.thunder #sky .rain { display: block; }
 
 #pager {
-  position: relative; z-index: 1;
-  height: 100%;
-  height: -webkit-fill-available;
-  height: 100dvh;
+  position: fixed; top: 0; left: 0; right: 0; z-index: 1;
+  height: var(--app-height);
   display: flex; overflow-x: auto; overflow-y: hidden;
   scroll-snap-type: x mandatory; scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
@@ -537,6 +564,8 @@ function setSky(cat) {
   if (cat === 'thunder') cls = 'thunder';
   if (cat === 'fog') cls = night ? 'fog-night' : 'fog-day';
   $('sky').className = cls;
+  document.documentElement.className = cls;
+  document.body.className = cls;
 }
 
 function renderCurrent() {
@@ -692,6 +721,17 @@ function forecastGlyph(icon) {
   if (n === 76) return '🌫';
   return '🌧';
 }
+function hkDateStr(offsetDays) {
+  var parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Hong_Kong', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+  var y, m, dd;
+  parts.forEach(function (p) {
+    if (p.type === 'year') y = +p.value;
+    if (p.type === 'month') m = +p.value;
+    if (p.type === 'day') dd = +p.value;
+  });
+  var dt = new Date(Date.UTC(y, m - 1, dd + offsetDays));
+  return String(dt.getUTCFullYear()) + String(dt.getUTCMonth() + 1).padStart(2, '0') + String(dt.getUTCDate()).padStart(2, '0');
+}
 function renderForecast() {
   renderForecastInto('forecastList');
   renderForecastInto('forecastList2');
@@ -704,16 +744,18 @@ function renderForecastInto(listId) {
   var hi = Math.max.apply(null, days.map(function (d) { return d.forecastMaxtemp.value; }));
   var span = Math.max(1, hi - lo);
   var html = '';
+  var hkToday = hkDateStr(0), hkTomorrow = hkDateStr(1);
   days.forEach(function (d, i) {
     var dateStr = String(d.forecastDate);
-    var md = dateStr.slice(4, 6) + '/' + dateStr.slice(6, 8);
+    var md = dateStr.slice(6, 8) + '/' + dateStr.slice(4, 6);
+    var dayLabel = dateStr === hkToday ? '今日' : (dateStr === hkTomorrow ? '明日' : d.week);
     var left = ((d.forecastMintemp.value - lo) / span * 100).toFixed(1);
     var width = ((d.forecastMaxtemp.value - d.forecastMintemp.value) / span * 100).toFixed(1);
     var psr = d.PSR ? esc(d.PSR) : '';
     var rh = (d.forecastMinrh && d.forecastMaxrh) ? ('相對濕度 ' + d.forecastMinrh.value + '–' + d.forecastMaxrh.value + '%') : '';
     html += '<div class="fday" data-day="' + i + '">' +
       '<button class="frow" type="button" aria-expanded="false">' +
-      '<span class="d">' + esc(i === 0 ? '今日' : d.week) + ' ' + esc(md) + '</span>' +
+      '<span class="d">' + esc(dayLabel) + ' ' + esc(md) + '</span>' +
       '<span class="ic">' + forecastGlyph(d.forecastIcon) + '</span>' +
       '<span class="lo">' + esc(d.forecastMintemp.value) + '°</span>' +
       '<span class="bar"><i style="left:' + left + '%;width:' + Math.max(4, width) + '%"></i></span>' +
