@@ -274,18 +274,75 @@ select option { color: #111; }
     <div class="hero">
       <div class="place">現時位置</div>
       <div class="temp"><span id="locTemp">--</span>°</div>
-      <div class="desc" id="locStation">撳下面按鈕定位</div>
+      <div class="desc" id="locDesc">載入中…</div>
+      <div class="hl" id="locStation">撳下面按鈕定位</div>
       <div class="hl" id="locDist"></div>
+      <div class="hl" id="locHL"></div>
+      <div class="updated" id="locUpdated"></div>
     </div>
+
     <div class="card">
       <h2>最近天文台測站</h2>
-      <p id="locMsg">用你部電話嘅 GPS，搵最近嘅天文台氣溫測站，顯示嗰站嘅即時氣溫同埋同你嘅距離。</p>
+      <p id="locMsg">用你部電話嘅 GPS，搵最近嘅天文台氣溫測站，上面嘅大溫度就會顯示嗰站嘅即時氣溫。未定位之前，下面嘅天氣資訊照常顯示全港數據。</p>
       <button class="refreshBtn" id="locBtn" type="button">◎ 重新定位</button>
-      <p class="note">位置只會喺你部電話上面用嚟搵最近測站，唔會傳送去任何伺服器。</p>
+      <p class="note">位置只會喺你部電話上面用嚟搵最近測站，唔會傳送去任何伺服器。如定位被拒絕，請喺 Safari 嘅網站設定入面畀返位置權限，再撳「重新定位」。</p>
     </div>
+
+    <div class="card" id="warnCard2">
+      <h2>天氣警告</h2>
+      <div id="warnList2"><div class="loading">載入警告中…</div></div>
+      <button class="catToggle" id="warnCatToggle2" type="button" aria-expanded="false">全部警告信號一覽 <span class="chev">›</span></button>
+      <div id="warnOverview2" hidden></div>
+    </div>
+
     <div class="card">
-      <h2>今日天氣</h2>
-      <p id="locForecast">—</p>
+      <h2>本港地區天氣預測</h2>
+      <p id="flwText2">載入中…</p>
+      <p class="note" id="flwUpdated2"></p>
+    </div>
+
+    <div class="card">
+      <h2>九日天氣預報</h2>
+      <div id="forecastList2"><div class="loading">載入預報中…</div></div>
+      <p class="note">天文台只提供每日降雨概率；逐小時降雨機率見下，屬 Open-Meteo 數據。</p>
+    </div>
+
+    <div class="card">
+      <h2>逐小時降雨機率</h2>
+      <div id="hourlyRain2"><div class="loading">載入逐小時降雨機率中…</div></div>
+      <p class="note">未來 24 小時 · 數據來源：Open-Meteo（非天文台數據）</p>
+    </div>
+
+    <div class="grid">
+      <div class="card mini"><div class="label">濕度</div><div class="value" id="humidity2">--</div><div class="sub" id="humiditySub2"></div></div>
+      <div class="card mini"><div class="label">雨量</div><div class="value" id="rainfall2">--</div><div class="sub">過去一小時</div></div>
+      <div class="card mini"><div class="label">紫外線指數</div><div class="value" id="uv2">--</div><div class="sub" id="uvDesc2"></div></div>
+      <div class="card mini"><div class="label">風</div><div class="value" id="wind2" style="font-size:19px;line-height:1.4">--</div><div class="sub">今日預報</div></div>
+      <div class="card mini sun"><div class="label" id="sunLabel2">日落</div><div class="value" id="sunTime2">--</div><div class="sub" id="sunSub2">香港（計算值）</div><div class="sunarc"><div class="arc"></div><div class="dot" id="sunDot2"></div></div></div>
+    </div>
+
+    <div class="card" id="seaCard2" style="display:none">
+      <h2>海水溫度</h2>
+      <div class="big" id="seaTemp2">--</div>
+      <p class="center muted" id="seaPlace2"></p>
+    </div>
+
+    <div class="card">
+      <h2>各區氣溫</h2>
+      <p>揀一個地區，上面嘅大溫度就會轉做嗰區；撳「重新定位」就會轉返最近測站。</p>
+      <select id="stationPicker2" aria-label="選擇地區"></select>
+      <div id="districtList2" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card" id="outlookCard2" style="display:none">
+      <h2>展望</h2>
+      <p id="outlookText2"></p>
+    </div>
+
+    <button class="refreshBtn" id="refreshBtn2" type="button">↻ 更新天氣</button>
+
+    <div class="footer">
+      <p id="footerUpdated2">資料來源：香港天文台開放數據</p>
     </div>
   </section>
 
@@ -478,6 +535,7 @@ function renderCurrent() {
   if (r.weather) desc = r.weather;
   else if (icon) desc = { 50: '天晴', 51: '天晴', 52: '短暫時間有陽光', 53: '短暫時間有陽光，有幾陣驟雨', 54: '短暫時間有陽光，有幾陣驟雨', 60: '多雲', 61: '陰', 62: '微雨', 63: '有雨', 64: '大雨', 65: '有雷暴', 66: '有雷暴', 70: '有雨', 90: '天晴酷熱', 92: '多雲' }[icon] || '多雲';
   $('heroDesc').textContent = desc;
+  $('locDesc').textContent = desc;
   if (hko) {
     $('heroTemp').textContent = hko.value;
     $('heroPlace').textContent = '香港';
@@ -485,34 +543,43 @@ function renderCurrent() {
   var today = state.fnd && state.fnd.weatherForecast && state.fnd.weatherForecast[0];
   if (today) {
     $('heroHL').textContent = '最高 ' + today.forecastMaxtemp.value + '° / 最低 ' + today.forecastMintemp.value + '°';
+    $('locHL').textContent = $('heroHL').textContent;
     $('wind').textContent = today.forecastWind || '--';
+    $('wind2').textContent = $('wind').textContent;
   }
-  if (r.updateTime) { $('heroUpdated').textContent = '更新時間：' + fmtTime(r.updateTime); $('footerUpdated').textContent = '資料來源：香港天文台開放數據 · 逐小時降雨機率：Open-Meteo（非天文台數據） · 最後更新：' + fmtTime(r.updateTime); }
+  if (r.updateTime) {
+    $('heroUpdated').textContent = '更新時間：' + fmtTime(r.updateTime);
+    $('locUpdated').textContent = $('heroUpdated').textContent;
+    $('footerUpdated').textContent = '資料來源：香港天文台開放數據 · 逐小時降雨機率：Open-Meteo（非天文台數據） · 最後更新：' + fmtTime(r.updateTime);
+    $('footerUpdated2').textContent = $('footerUpdated').textContent;
+  }
   var hum = (r.humidity && r.humidity.data && r.humidity.data[0]) || null;
-  if (hum) { $('humidity').textContent = hum.value + '%'; $('humiditySub').textContent = hum.unit ? '' : ''; }
+  if (hum) { $('humidity').textContent = hum.value + '%'; $('humidity2').textContent = $('humidity').textContent; $('humiditySub').textContent = hum.unit ? '' : ''; $('humiditySub2').textContent = $('humiditySub').textContent; }
   var rain = (r.rainfall && r.rainfall.data) || [];
   var maxRain = null;
   rain.forEach(function (x) { if (x.max != null && (maxRain === null || x.max > maxRain)) maxRain = x.max; });
   $('rainfall').textContent = maxRain == null ? '0 毫米' : maxRain + ' 毫米';
+  $('rainfall2').textContent = $('rainfall').textContent;
   var uv = (r.uvindex && r.uvindex.data && r.uvindex.data[0]) || null;
   if (uv && uv.value != null && uv.value !== '') { $('uv').textContent = uv.value; $('uvDesc').textContent = uv.desc || ''; }
   else { $('uv').textContent = '—'; $('uvDesc').textContent = '夜間無紫外線數據'; }
+  $('uv2').textContent = $('uv').textContent; $('uvDesc2').textContent = $('uvDesc').textContent;
   var sea = (r.seaTemp && r.seaTemp.data && r.seaTemp.data[0]) || null;
   if (sea && sea.value != null) {
-    $('seaCard').style.display = '';
-    $('seaTemp').textContent = sea.value + '°C';
-    $('seaPlace').textContent = sea.place || '';
-  } else { $('seaCard').style.display = 'none'; }
+    $('seaCard').style.display = ''; $('seaCard2').style.display = '';
+    $('seaTemp').textContent = sea.value + '°C'; $('seaTemp2').textContent = $('seaTemp').textContent;
+    $('seaPlace').textContent = sea.place || ''; $('seaPlace2').textContent = $('seaPlace').textContent;
+  } else { $('seaCard').style.display = 'none'; $('seaCard2').style.display = 'none'; }
   renderSunTile();
   renderDistricts(temps);
   var flw = state.flw;
   if (flw) {
     var txt = flw.forecastDesc || flw.generalSituation || '';
     $('flwText').textContent = txt || '暫無預報文字。';
-    if (flw.updateTime) $('flwUpdated').textContent = '更新時間：' + fmtTime(flw.updateTime);
-    $('locForecast').textContent = txt || '—';
-    if (flw.outlook) { $('outlookText').textContent = flw.outlook; $('outlookCard').style.display = ''; }
-    else { $('outlookCard').style.display = 'none'; }
+    $('flwText2').textContent = $('flwText').textContent;
+    if (flw.updateTime) { $('flwUpdated').textContent = '更新時間：' + fmtTime(flw.updateTime); $('flwUpdated2').textContent = $('flwUpdated').textContent; }
+    if (flw.outlook) { $('outlookText').textContent = flw.outlook; $('outlookCard').style.display = ''; $('outlookText2').textContent = flw.outlook; $('outlookCard2').style.display = ''; }
+    else { $('outlookCard').style.display = 'none'; $('outlookCard2').style.display = 'none'; }
   }
 }
 
@@ -524,7 +591,13 @@ function renderSunTile() {
   function toMin(t) { var p = t.split(':'); return parseInt(p[0], 10) * 60 + parseInt(p[1], 10); }
   var nowMin = now.getHours() * 60 + now.getMinutes();
   var riseMin = toMin(sun.rise), setMin = toMin(sun.set);
-  var label = $('sunLabel'), val = $('sunTime'), sub = $('sunSub'), dot = $('sunDot');
+  renderSunTileInto('', sun, nowMin, riseMin, setMin);
+  renderSunTileInto('2', sun, nowMin, riseMin, setMin);
+}
+function renderSunTileInto(suffix, sun, nowMin, riseMin, setMin) {
+  var now = new Date();
+  var label = $('sunLabel' + suffix), val = $('sunTime' + suffix), sub = $('sunSub' + suffix), dot = $('sunDot' + suffix);
+  if (!label || !val || !sub) return;
   if (nowMin < riseMin) {
     label.textContent = '日出'; val.textContent = sun.rise;
     sub.textContent = '今日日落 ' + sun.set + ' · 香港（計算值）';
@@ -544,7 +617,11 @@ function renderSunTile() {
 
 var heroStation = '香港天文台';
 function renderDistricts(temps) {
-  var picker = $('stationPicker');
+  renderDistrictsInto(temps, '');
+  renderDistrictsInto(temps, '2');
+}
+function renderDistrictsInto(temps, suffix) {
+  var picker = $('stationPicker' + suffix);
   var prev = picker.value || heroStation;
   picker.innerHTML = '';
   temps.forEach(function (t) {
@@ -554,7 +631,7 @@ function renderDistricts(temps) {
   });
   if (temps.some(function (t) { return t.place === prev; })) picker.value = prev;
   else if (temps.length) picker.value = temps[0].place;
-  var list = $('districtList');
+  var list = $('districtList' + suffix);
   list.innerHTML = '';
   temps.slice(0, 12).forEach(function (t) {
     var d = document.createElement('div');
@@ -578,6 +655,16 @@ $('stationPicker').addEventListener('change', function () {
     $('heroPlace').textContent = t.place;
   }
 });
+$('stationPicker2').addEventListener('change', function () {
+  var temps = (state.rhr && state.rhr.temperature && state.rhr.temperature.data) || [];
+  var t = temps.filter(function (x) { return x.place === this.value; }.bind(this))[0];
+  if (t) {
+    $('locTemp').textContent = t.value;
+    $('locStation').textContent = '已揀地區：' + t.place;
+    $('locDist').textContent = '';
+    $('locMsg').textContent = '而家顯示緊你揀嘅地區氣溫。撳「重新定位」就會轉返用 GPS 搵最近測站。';
+  }
+});
 
 function forecastGlyph(icon) {
   var n = parseInt(icon, 10);
@@ -590,8 +677,12 @@ function forecastGlyph(icon) {
   return '🌧';
 }
 function renderForecast() {
+  renderForecastInto('forecastList');
+  renderForecastInto('forecastList2');
+}
+function renderForecastInto(listId) {
   var f = state.fnd;
-  if (!f || !f.weatherForecast) { $('forecastList').innerHTML = '<p class="muted">暫無預報數據。</p>'; return; }
+  if (!f || !f.weatherForecast) { $(listId).innerHTML = '<p class="muted">暫無預報數據。</p>'; return; }
   var days = f.weatherForecast;
   var lo = Math.min.apply(null, days.map(function (d) { return d.forecastMintemp.value; }));
   var hi = Math.max.apply(null, days.map(function (d) { return d.forecastMaxtemp.value; }));
@@ -618,8 +709,8 @@ function renderForecast() {
       (d.PSR ? '<br>降雨概率：' + esc(d.PSR) : '') +
       (rh ? '<br>' + esc(rh) : '') + '</div></div>';
   });
-  $('forecastList').innerHTML = html;
-  var rows = $('forecastList').querySelectorAll('.fday');
+  $(listId).innerHTML = html;
+  var rows = $(listId).querySelectorAll('.fday');
   rows.forEach(function (row) {
     row.querySelector('.frow').addEventListener('click', function () {
       var open = row.classList.contains('open');
@@ -630,6 +721,10 @@ function renderForecast() {
 }
 
 function renderWarnings() {
+  renderWarningsInto('');
+  renderWarningsInto('2');
+}
+function renderWarningsInto(suffix) {
   var ws = state.warnsum || {};
   var wi = state.warnInfo || {};
   var active = [];
@@ -650,7 +745,7 @@ function renderWarnings() {
     if (w.code) name += '（' + w.code + '）';
     active.push({ code: code, cls: cls, name: name, issue: w.issueTime || detail.issueTime, update: w.updateTime || detail.updateTime, contents: contents });
   });
-  var listEl = $('warnList');
+  var listEl = $('warnList' + suffix);
   if (!active.length) {
     listEl.innerHTML = '<div class="allclear"><span class="tick">✓</span><span>現時無生效警告</span></div>' +
       '<p class="note">天文台現時無發出任何警告信號。</p>';
@@ -662,7 +757,7 @@ function renderWarnings() {
         '<div class="time">發出：' + esc(fmtTime(a.issue)) + (a.update ? '　更新：' + esc(fmtTime(a.update)) : '') + '</div>' + tip + '</div>';
     }).join('');
   }
-  var ov = $('warnOverview');
+  var ov = $('warnOverview' + suffix);
   var html = '';
   WARNING_CATALOGUE.forEach(function (g) {
     html += '<div class="catGroup"><h3>' + esc(g.group) + '</h3>';
@@ -834,7 +929,11 @@ function hkNowHourKey() {
   return v.year + '-' + v.month + '-' + v.day + 'T' + v.hour + ':00';
 }
 function renderHourlyRain(h) {
-  var el = $('hourlyRain');
+  renderHourlyRainInto(h, 'hourlyRain');
+  renderHourlyRainInto(h, 'hourlyRain2');
+}
+function renderHourlyRainInto(h, elId) {
+  var el = $(elId);
   if (!h) {
     el.innerHTML = '<p class="muted">暫時未能提供逐小時降雨機率，請稍後再試。</p>';
     return;
@@ -900,8 +999,9 @@ function loadAll() {
 
 /* 現時位置 */
 function locate() {
-  if (!navigator.geolocation) { $('locMsg').textContent = '呢部裝置不支援定位。'; return; }
+  if (!navigator.geolocation) { $('locMsg').textContent = '呢部裝置不支援定位。下面嘅天氣資訊照常顯示全港數據，你亦可以用各區氣溫選單揀地區。'; return; }
   $('locMsg').textContent = '定位中…';
+  $('locStation').textContent = '定位中…';
   navigator.geolocation.getCurrentPosition(function (pos) {
     var lat = pos.coords.latitude, lon = pos.coords.longitude;
     var temps = (state.rhr && state.rhr.temperature && state.rhr.temperature.data) || [];
@@ -918,12 +1018,15 @@ function locate() {
       $('locDist').textContent = '距離約 ' + bestD.toFixed(1) + ' 公里（測站座標為約數）';
       $('locMsg').textContent = '已用 GPS 搵到最近嘅天文台測站。';
     } else {
-      $('locMsg').textContent = '搵唔到附近測站，請稍後再試。';
+      $('locStation').textContent = '未能確定最近測站';
+      $('locMsg').textContent = '搵唔到附近測站（可能天氣數據未載入），請撳「更新天氣」後再撳「重新定位」。下面嘅天氣資訊照常顯示全港數據。';
     }
   }, function (err) {
+    $('locStation').textContent = '未定位';
+    $('locDist').textContent = '';
     $('locMsg').textContent = err.code === 1
-      ? '定位被拒絕。請喺 Safari 嘅網站設定入面畀返位置權限，或者直接用第一頁嘅各區氣溫揀地區。'
-      : '定位失敗（' + (err.message || '未知原因') + '），請稍後再試。';
+      ? '定位被拒絕。請喺 Safari 嘅網站設定入面畀返位置權限，再撳「重新定位」；或者用下面各區氣溫選單揀地區。下面嘅天氣資訊照常顯示全港數據。'
+      : '定位失敗（' + (err.message || '未知原因') + '），請稍後再撳「重新定位」。下面嘅天氣資訊照常顯示全港數據。';
   }, { timeout: 10000 });
 }
 
@@ -940,6 +1043,7 @@ pager.addEventListener('scroll', function () {
 }, { passive: true });
 
 $('refreshBtn1').addEventListener('click', loadAll);
+$('refreshBtn2').addEventListener('click', loadAll);
 $('refreshBtn3').addEventListener('click', loadAll);
 $('retryBtn').addEventListener('click', loadAll);
 $('locBtn').addEventListener('click', locate);
@@ -953,6 +1057,7 @@ function setupToggle(btnId, bodyId) {
   });
 }
 setupToggle('warnCatToggle', 'warnOverview');
+setupToggle('warnCatToggle2', 'warnOverview2');
 setupToggle('guideToggle', 'guideBody');
 
 loadAll();
