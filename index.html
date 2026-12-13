@@ -389,8 +389,8 @@ function isNightNow(){
 
 /* ===== 天空漸變 ===== */
 var SKIES = {
-  'day-sunny':'linear-gradient(180deg,#1d5fc4 0%,#3d84d8 42%,#79b4e8 78%,#a8d0f0 100%)',
-  'day-cloudy':'linear-gradient(180deg,#3a5a8c 0%,#5f81ad 45%,#8fadd0 100%)',
+  'day-sunny':'linear-gradient(180deg,#0f6fe0 0%,#2f93e8 42%,#6fc0f5 78%,#b3e0fa 100%)',
+  'day-cloudy':'linear-gradient(180deg,#4a6fa5 0%,#7d9cc4 45%,#b4cbe4 100%)',
   'day-rain':'linear-gradient(180deg,#3d5069 0%,#5a718c 45%,#7e93ab 100%)',
   'day-thunder':'linear-gradient(180deg,#3d5069 0%,#5a718c 45%,#7e93ab 100%)',
   'day-fog':'linear-gradient(180deg,#5d6d80 0%,#8494a8 50%,#a9b6c4 100%)',
@@ -401,7 +401,15 @@ var SKIES = {
   'night-fog':'linear-gradient(180deg,#1b2434 0%,#33415a 55%,#4c5d78 100%)'
 };
 function applySky(){
-  var cat = state.rhr && state.rhr.icon ? condOf(state.rhr.icon[0])[2] : 'cloudy';
+  var code = state.rhr && state.rhr.icon ? parseInt(state.rhr.icon[0],10) : null;
+  var cat = code != null ? condOf(code)[2] : 'cloudy';
+  // 有驟雨／微雨圖示唔等於而家落緊雨：過去一小時真係有雨量先出雨幕
+  if (cat === 'rain' && [53,54,62,73,74,77].indexOf(code) >= 0) {
+    var rd = state.rhr && state.rhr.rainfall && state.rhr.rainfall.data || [];
+    var maxRain = 0;
+    rd.forEach(function(r){ if (r.max > maxRain) maxRain = r.max; });
+    if (maxRain < 1) cat = 'cloudy';
+  }
   var night = isNightNow();
   var grad = SKIES[(night?'night-':'day-')+cat] || SKIES['night-cloudy'];
   document.documentElement.style.setProperty('--sky', grad);
