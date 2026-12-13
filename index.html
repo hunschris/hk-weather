@@ -746,21 +746,35 @@ function tilesHtml(){
     ? '<div class="big tabular">' + sea.value + '°</div><div class="desc">' + esc(sea.place) + ' · ' + fmtTime(sea.recordTime) + '</div>'
     : '<div class="nodata">暫無數據</div>');
   var f0 = state.fnd && state.fnd.weatherForecast && state.fnd.weatherForecast[0];
-  var windDeg = null;
+  var windFrom = null, windTo2 = null;
   if (f0) {
-    var dirs = [['東北',45],['東南',135],['西南',225],['西北',315],['北',0],['東',90],['南',180],['西',270]];
-    var wm = f0.forecastWind.match(/([東南西北]{1,2})風/);
-    if (wm) for (var di2=0; di2<dirs.length; di2++) if (wm[1] === dirs[di2][0]) windDeg = dirs[di2][1];
+    var dirs = {'北':0,'東北':45,'東':90,'東南':135,'南':180,'西南':225,'西':270,'西北':315};
+    var wm = f0.forecastWind.match(/([東南西北]{1,2})(?:至([東南西北]{1,2}))?風/);
+    if (wm && dirs[wm[1]] != null) { windFrom = dirs[wm[1]]; windTo2 = wm[2] && dirs[wm[2]] != null ? dirs[wm[2]] : windFrom; }
   }
-  var compass = windDeg == null ? '' :
-    '<div style="display:flex;justify-content:center;margin:6px 0 2px"><svg width="72" height="72" viewBox="0 0 72 72">' +
-    '<circle cx="36" cy="36" r="30" fill="rgba(255,255,255,.08)" stroke="rgba(255,255,255,.35)"/>' +
-    '<text x="36" y="13" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.85)">北</text>' +
-    '<text x="62" y="39" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.6)">東</text>' +
-    '<text x="36" y="66" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.6)">南</text>' +
-    '<text x="10" y="39" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.6)">西</text>' +
-    '<g transform="rotate(' + ((windDeg+180)%360) + ' 36 36)"><path d="M36 14 L41 40 L36 35 L31 40 Z" fill="#7dd3fc"/></g>' +
-    '<circle cx="36" cy="36" r="3" fill="#fff"/></svg></div>';
+  var compass = '';
+  if (windFrom != null) {
+    var mid = windFrom + ((windTo2 - windFrom + 540) % 360 - 180) / 2;
+    var blowTo = (mid + 180) % 360;
+    var names16 = ['北','北東北','東北','東東北','東','東東南','東南','南東南','南','南西南','西南','西西南','西','西西北','西北','北西北'];
+    var blowName = names16[Math.round(blowTo / 22.5) % 16];
+    function pt(deg, r){ var a = (deg - 90) * Math.PI / 180; return (36 + r*Math.cos(a)).toFixed(1) + ' ' + (36 + r*Math.sin(a)).toFixed(1); }
+    var arc = '';
+    if (windTo2 !== windFrom) {
+      var sweep = ((windTo2 - windFrom) % 360 + 360) % 360;
+      arc = '<path d="M' + pt(windFrom,30) + ' A30 30 0 ' + (sweep > 180 ? 1 : 0) + ' 1 ' + pt(windTo2,30) +
+        '" fill="none" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>';
+    }
+    compass = '<div style="display:flex;justify-content:center;margin:6px 0 2px"><svg width="78" height="78" viewBox="0 0 72 72">' +
+      '<circle cx="36" cy="36" r="30" fill="rgba(255,255,255,.08)" stroke="rgba(255,255,255,.35)"/>' + arc +
+      '<text x="36" y="13" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.85)">北</text>' +
+      '<text x="62" y="39" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.6)">東</text>' +
+      '<text x="36" y="66" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.6)">南</text>' +
+      '<text x="10" y="39" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.6)">西</text>' +
+      '<g transform="rotate(' + blowTo + ' 36 36)"><path d="M36 12 L41.5 40 L36 34.5 L30.5 40 Z" fill="#fbbf24"/></g>' +
+      '<circle cx="36" cy="36" r="3" fill="#fff"/></svg></div>' +
+      '<div style="text-align:center;font-size:13px;color:rgba(255,255,255,.8)">風吹向' + blowName + '方</div>';
+  }
   h += tile('wind', f0 ? dayLabel(f0.forecastDate) + '風勢' : '風勢', f0
     ? compass + '<div class="windtext">' + esc(f0.forecastWind) + '</div>'
     : '<div class="nodata">暫無數據</div>');
