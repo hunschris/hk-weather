@@ -422,9 +422,9 @@ var CATALOGUE = [
     ['十號颶風信號',function(ws){return ws.WTCSGNL&&String(ws.WTCSGNL.code)==='10';}]
   ]},
   { group:'暴雨警告信號', items:[
-    ['黃色暴雨警告信號',function(ws){return !!ws.WRAINA;}],
-    ['紅色暴雨警告信號',function(ws){return !!ws.WRAINR;}],
-    ['黑色暴雨警告信號',function(ws){return !!ws.WRAINB;}]
+    ['黃色暴雨警告信號',function(ws){return ws.WRAIN&&ws.WRAIN.code==='WRAINA';}],
+    ['紅色暴雨警告信號',function(ws){return ws.WRAIN&&ws.WRAIN.code==='WRAINR';}],
+    ['黑色暴雨警告信號',function(ws){return ws.WRAIN&&ws.WRAIN.code==='WRAINB';}]
   ]},
   { group:'其他警告', items:[
     ['雷暴警告',function(ws){return !!ws.WTS;}],
@@ -432,8 +432,8 @@ var CATALOGUE = [
     ['山泥傾瀉警告',function(ws){return !!ws.WL;}],
     ['強烈季候風信號',function(ws){return !!ws.WMSGNL;}],
     ['霜凍警告',function(ws){return !!ws.WFROST;}],
-    ['黃色火災危險警告',function(ws){return !!ws.WFIREY;}],
-    ['紅色火災危險警告',function(ws){return !!ws.WFIRER;}],
+    ['黃色火災危險警告',function(ws){return ws.WFIRE&&ws.WFIRE.code==='WFIREY';}],
+    ['紅色火災危險警告',function(ws){return ws.WFIRE&&ws.WFIRE.code==='WFIRER';}],
     ['寒冷天氣警告',function(ws){return !!ws.WCOLD;}],
     ['酷熱天氣警告',function(ws){return !!ws.WHOT;}],
     ['海嘯警告',function(ws){return !!ws.WTSUNAMI;}]
@@ -480,11 +480,12 @@ var PRECAUTIONS = {
 var SEVERITY = ['WTCSGNL','WRAINB','WRAINR','WTSUNAMI','WFIRER','WL','WFN','WRAINA','WTS','WHOT','WCOLD','WMSGNL','WFROST','WFIREY'];
 function activeWarnings(){
   var ws = state.warnsum || {}, wi = state.warnInfo || {}, out = [];
-  Object.keys(ws).forEach(function(code){
-    var w = ws[code] || {}, detail = wi[code] || {};
+  Object.keys(ws).forEach(function(key){
+    var w = ws[key] || {}, detail = wi[key] || {};
+    var code = (typeof w.code === 'string' && w.code.indexOf('W') === 0) ? w.code : key;
     var contents = detail.contents || w.contents || [];
     if (typeof contents === 'string') contents = [contents];
-    out.push({ code:code, name:w.name || detail.name || code, level:w.code || '',
+    out.push({ code:code, name:(w.type && (w.name||'').indexOf(w.type) < 0 ? w.type : '') + (w.name || detail.name || code), level:w.code || '',
       issue:w.issueTime || detail.issueTime, update:w.updateTime || detail.updateTime, contents:contents });
   });
   out.sort(function(a,b){ return SEVERITY.indexOf(a.code) - SEVERITY.indexOf(b.code); });
