@@ -749,13 +749,24 @@ function tilesHtml(){
     ? '<div class="windtext">' + esc(f0.forecastWind) + '</div>'
     : '<div class="nodata">暫無數據</div>');
   var tide = state.tide;
-  var tideInner;
+  var tideInner, tideStatus = '';
   if (tide && tide.length) {
-    tideInner = tide.map(function(t){
-      return '<div class="sunrow"><span>' + (t.high ? '漲潮' : '退潮') + ' ' + t.time + '</span><span class="tabular">' + t.height.toFixed(2) + ' 米</span></div>';
-    }).join('') + '<div class="desc">鰂魚涌 · 天文台預測潮汐</div>';
+    var nextIdx = tide.findIndex(function(t){ return t.minsFromNow > 0; });
+    if (nextIdx >= 0) tideStatus = '<span style="margin-left:auto;font-size:13px;color:rgba(255,255,255,.75)">' +
+      (tide[nextIdx].high ? '而家漲潮中' : '而家退潮中') + '</span>';
+    tideInner = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px">' +
+      tide.map(function(t, i){
+        var isNext = i === nextIdx;
+        return '<div style="background:rgba(255,255,255,' + (isNext ? '.22' : '.1') + ');border-radius:14px;padding:10px 12px' +
+          (isNext ? ';border:1px solid rgba(255,255,255,.45)' : '') + '">' +
+          '<div style="font-size:13px;color:rgba(255,255,255,.8)">' + (t.high ? '▲ 漲潮' : '▼ 退潮') +
+          (isNext ? ' · 下一個' : '') + '</div>' +
+          '<div class="tabular" style="font-size:22px;font-weight:600;margin:2px 0">' + t.time + '</div>' +
+          '<div style="font-size:13px;color:rgba(255,255,255,.75)">' + t.height.toFixed(2) + ' 米</div></div>';
+      }).join('') + '</div><div class="desc">鰂魚涌 · 天文台預測潮汐</div>';
   } else tideInner = '<div class="nodata">暫無數據</div>';
-  h += '<div class="glass tile" style="grid-column:span 2">' + cardHead('waves','潮漲潮退') + tideInner + '</div>';
+  h += '<div class="glass tile" style="grid-column:span 2"><div class="cardhead">' + icon('waves',13,2.2) +
+    '<span>潮漲潮退</span>' + tideStatus + '</div>' + tideInner + '</div>';
   return h + '</div>';
 }
 function districtsHtml(page){
@@ -946,7 +957,7 @@ function fetchTide(){
         if (!row[i]) continue;
         var t = row[i], mins = +t.slice(0,2)*60 + +t.slice(2,4), hgt = parseFloat(row[i+1]);
         if (di === 0 && mins < cur - 60) continue;
-        out.push({ time:(di ? '明日 ' : '') + t.slice(0,2) + ':' + t.slice(2,4), height:hgt, high:hgt >= 1.3 });
+        out.push({ time:(di ? '明日 ' : '') + t.slice(0,2) + ':' + t.slice(2,4), height:hgt, high:hgt >= 1.3, minsFromNow:(di ? 1440 : 0) + mins - cur });
       }
     });
     return out.slice(0, 4);
