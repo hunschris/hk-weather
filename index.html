@@ -526,7 +526,7 @@ function stationTemp(name){
 function segHtml(){
   return '<div class="seg"><button class="' + (ui.mode==='hk'?'on':'') + '" onclick="setMode(\'hk\')">香港</button>' +
     '<button class="' + (ui.mode==='loc'?'on':'') + '" onclick="setMode(\'loc\')" style="display:inline-flex;align-items:center;gap:5px">' +
-    icon('navigation',12,2,true) + '現時位置' + icon('locate-fixed',13,2) + '</button></div><br>';
+    icon('navigation',12,2,true) + '現時位置' + '</button></div><br>';
 }
 function setMode(m){
   if (m === 'loc' && ui.mode === 'loc') { locate(true); return; }
