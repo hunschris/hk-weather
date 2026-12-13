@@ -10,6 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="香港天氣">
 <meta name="theme-color" content="#22365c">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <!-- build 2026-12-12-rebuild: rebuilt to match 香港天氣 space design spec -->
 <script>
 (function () {
@@ -105,6 +106,12 @@ a{color:#fff}
 .nowarn .s{font-size:13px;color:rgba(255,255,255,.7);margin-top:2px;line-height:1.5}
 .cat-hint{margin-top:12px;border-top:1px solid rgba(255,255,255,.15);padding-top:10px;width:100%;display:flex;
   align-items:center;justify-content:space-between;font-size:13px;color:rgba(255,255,255,.65);text-align:left}
+.push-row{margin-top:12px;display:flex;align-items:center;gap:10px}
+.push-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;
+  background:rgba(255,255,255,.18);border:.5px solid rgba(255,255,255,.35);font-size:13px;font-weight:600;
+  -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.push-btn.on{background:rgba(52,199,89,.35);border-color:rgba(110,231,183,.5)}
+.push-note{font-size:12px;color:rgba(255,255,255,.65);line-height:1.5}
 .catalogue{margin-top:14px;border-top:1px solid rgba(255,255,255,.2);padding-top:12px}
 .catalogue .cat-title{display:flex;justify-content:space-between;align-items:baseline}
 .catalogue .cat-title .l{font-size:14px;font-weight:500}
@@ -284,6 +291,7 @@ var ICONS = {
   'triangle-alert':'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4M12 17h.01"/>',
   'shield-check':'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
   siren:'<path d="M7 18v-6a5 5 0 0 1 10 0v6"/><path d="M5 21a1 1 0 0 0 1-1v-1a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1a1 1 0 0 0 1 1z"/><path d="M21 12h1M18.5 4.5l.7.7M2 12h1M12 2v1M4.2 4.2l.7.7"/>',
+  bell:'<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
   'chevron-down':'<path d="m6 9 6 6 6-6"/>'
 };
 function icon(name, size, stroke, fill, cls) {
@@ -569,6 +577,7 @@ function warnCardHtml(page){
   h += noticeHtml('熱帶氣旋消息', state.rhr && state.rhr.tcmessage);
   h += noticeHtml('特別天氣提示', state.rhr && state.rhr.specialWxTips);
   h += noticeHtml('火災危險警告', state.flw && state.flw.fireDangerWarning);
+  h += pushRowHtml();
   if (!open) {
     h += '<button class="cat-hint" onclick="toggleWarn(' + page + ')"><span>全部警告信號一覽 · 天文台 21 種警告</span>' +
       icon('chevron-down',15,2) + '</button>';
@@ -932,6 +941,72 @@ function fetchHourly(manual){
     .catch(function(){ ui.hourly = { status:'error', items:null }; render(); });
 }
 
+/* ===== 警告推送通知 (Web Push) ===== */
+var PUSH_WORKER_URL = 'https://hk-weather-push.hunschrischan.workers.dev'; /* 部署後換真 URL */
+var pushState = { status: 'unknown' }; /* unknown|unsupported|denied|subscribed|idle|busy|error */
+function pushSupported(){
+  return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+}
+function pushRowHtml(){
+  if (pushState.status === 'unsupported')
+    return '<div class="push-row"><span class="push-note">想收警告通知：用 Safari 分享 → 加入主畫面，再由主畫面圖示開啟。</span></div>';
+  if (pushState.status === 'subscribed')
+    return '<div class="push-row"><span class="push-btn on">' + icon('bell',14,2.2) + '通知已開啟</span>' +
+      '<span class="push-note">有新警告會推送通知你</span></div>';
+  if (pushState.status === 'denied')
+    return '<div class="push-row"><span class="push-note">通知已被拒絕，可喺 iPhone 設定 → 通知重新允許。</span></div>';
+  var label = pushState.status === 'busy' ? '開啟緊…' : '開啟警告通知';
+  return '<div class="push-row"><button class="push-btn" onclick="enablePush()">' +
+    icon('bell',14,2.2) + label + '</button>' +
+    (pushState.status === 'error' ? '<span class="push-note">開啟失敗，請再試</span>' : '') + '</div>';
+}
+function urlB64ToUint8(base64){
+  var padding = '='.repeat((4 - base64.length % 4) % 4);
+  var b64 = (base64 + padding).replace(/-/g,'+').replace(/_/g,'/');
+  var raw = atob(b64), out = new Uint8Array(raw.length);
+  for (var i=0;i<raw.length;i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+function enablePush(){
+  if (!pushSupported()) { pushState.status = 'unsupported'; render(); return; }
+  pushState.status = 'busy'; render();
+  Notification.requestPermission().then(function(perm){
+    if (perm !== 'granted') { pushState.status = perm === 'denied' ? 'denied' : 'idle'; render(); return; }
+    return navigator.serviceWorker.register('sw.js')
+      .then(function(){ return navigator.serviceWorker.ready; })
+      .then(function(reg){
+        return fetch(PUSH_WORKER_URL + '/vapid-public-key')
+          .then(function(r){ return r.json(); })
+          .then(function(d){
+            return reg.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: urlB64ToUint8(d.publicKey)
+            });
+          });
+      })
+      .then(function(sub){
+        return fetch(PUSH_WORKER_URL + '/subscribe', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(sub)
+        });
+      })
+      .then(function(r){
+        if (!r.ok) throw new Error(r.status);
+        pushState.status = 'subscribed'; render();
+      });
+  }).catch(function(){ pushState.status = 'error'; render(); });
+}
+function initPushState(){
+  if (!pushSupported()) { pushState.status = 'unsupported'; return; }
+  if (Notification.permission === 'denied') { pushState.status = 'denied'; return; }
+  navigator.serviceWorker.getRegistration('sw.js').then(function(reg){
+    if (!reg) { pushState.status = 'idle'; render(); return; }
+    return reg.pushManager.getSubscription().then(function(sub){
+      pushState.status = sub ? 'subscribed' : 'idle'; render();
+    });
+  }).catch(function(){ pushState.status = 'idle'; });
+}
+
 /* ===== 初始化 ===== */
 $('pager').addEventListener('scroll', onPagerScroll, { passive:true });
 render();
@@ -942,6 +1017,7 @@ requestAnimationFrame(function(){
 });
 loadAll(false);
 fetchHourly(false);
+initPushState();
 setInterval(function(){ loadAll(false); fetchHourly(false); }, 10*60*1000);
 </script>
 </body>
