@@ -746,8 +746,23 @@ function tilesHtml(){
     ? '<div class="big tabular">' + sea.value + '°</div><div class="desc">' + esc(sea.place) + ' · ' + fmtTime(sea.recordTime) + '</div>'
     : '<div class="nodata">暫無數據</div>');
   var f0 = state.fnd && state.fnd.weatherForecast && state.fnd.weatherForecast[0];
+  var windDeg = null;
+  if (f0) {
+    var dirs = [['東北',45],['東南',135],['西南',225],['西北',315],['北',0],['東',90],['南',180],['西',270]];
+    var wm = f0.forecastWind.match(/([東南西北]{1,2})風/);
+    if (wm) for (var di2=0; di2<dirs.length; di2++) if (wm[1] === dirs[di2][0]) windDeg = dirs[di2][1];
+  }
+  var compass = windDeg == null ? '' :
+    '<div style="display:flex;justify-content:center;margin:6px 0 2px"><svg width="72" height="72" viewBox="0 0 72 72">' +
+    '<circle cx="36" cy="36" r="30" fill="rgba(255,255,255,.08)" stroke="rgba(255,255,255,.35)"/>' +
+    '<text x="36" y="13" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.85)">北</text>' +
+    '<text x="62" y="39" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.6)">東</text>' +
+    '<text x="36" y="66" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.6)">南</text>' +
+    '<text x="10" y="39" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.6)">西</text>' +
+    '<g transform="rotate(' + ((windDeg+180)%360) + ' 36 36)"><path d="M36 14 L41 40 L36 35 L31 40 Z" fill="#7dd3fc"/></g>' +
+    '<circle cx="36" cy="36" r="3" fill="#fff"/></svg></div>';
   h += tile('wind', f0 ? dayLabel(f0.forecastDate) + '風勢' : '風勢', f0
-    ? '<div class="windtext">' + esc(f0.forecastWind) + '</div>'
+    ? compass + '<div class="windtext">' + esc(f0.forecastWind) + '</div>'
     : '<div class="nodata">暫無數據</div>');
   var tide = state.tide;
   var tideInner, tideStatus = '';
