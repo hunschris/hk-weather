@@ -318,7 +318,7 @@ var COND = {
 function condOf(code) { return COND[parseInt(code, 10)] || ['cloudy','多雲','cloudy']; }
 
 /* ===== 狀態 ===== */
-var state = { rhr:null, fnd:null, flw:null, warnsum:null, warnInfo:null, tide:null, loaded:false, loadError:false,
+var state = { rhr:null, fnd:null, flw:null, warnsum:null, warnInfo:null, tide:null, nowcast:null, loaded:false, loadError:false,
   updatedAt:null, refreshing:false };
 var ui = {
   page: localStorage.getItem('hk-weather-page') === '2' ? 1 : 0,
@@ -669,6 +669,27 @@ function nineDayHtml(page){
   h += '<div class="cardfoot">撳每一日可以睇詳細預報；水滴旁係降雨概率</div></div>';
   return h;
 }
+function nowcastHtml(){
+  var nc = state.nowcast;
+  var h = '<div class="glass card">' + cardHead('cloud-rain','未來兩小時降雨預報');
+  if (!nc || !nc.periods || !nc.periods.length) {
+    h += '<div class="hourly-state">暫時未能提供</div>';
+  } else {
+    var total = nc.periods.reduce(function(a,p){ return a + p.mm; }, 0);
+    h += '<div style="font-size:15px;margin:4px 0 10px">' +
+      (total < 0.1 ? '未來兩小時預料無雨' : '未來兩小時預料累積雨量約 ' + total.toFixed(1) + ' 毫米') + '</div>';
+    h += '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">' +
+      nc.periods.map(function(p){
+        var lvl = p.mm >= 10 ? '#f87171' : p.mm >= 2.5 ? '#fbbf24' : p.mm > 0 ? '#7dd3fc' : 'rgba(255,255,255,.55)';
+        return '<div style="background:rgba(255,255,255,.1);border-radius:14px;padding:10px 6px;text-align:center">' +
+          '<div style="font-size:12px;color:rgba(255,255,255,.75)">至 ' + p.end + '</div>' +
+          '<div class="tabular" style="font-size:19px;font-weight:600;color:' + lvl + '">' + p.mm.toFixed(1) + '</div>' +
+          '<div style="font-size:11px;color:rgba(255,255,255,.6)">毫米</div></div>';
+      }).join('') + '</div>';
+  }
+  h += '<div class="cardfoot">天文台網格點降雨臨近預報，每半小時累積雨量</div></div>';
+  return h;
+}
 function hourlyHtml(){
   var h = '<div class="glass card"><div class="cardhead">' + icon('cloud-rain',13,2.2) +
     '<span>逐小時降雨機率</span>' +
@@ -837,7 +858,7 @@ function weatherPageHtml(){
     ? '<div class="hero">' + segHtml() + '</div>' + unlocatedHtml()
     : heroHtml(0);
   return top + warnCardHtml(0) + localForecastHtml() + nineDayHtml(0) +
-    hourlyHtml() + tilesHtml() + districtsHtml(0) + outlookHtml() + footerHtml();
+    nowcastHtml() + hourlyHtml() + tilesHtml() + districtsHtml(0) + outlookHtml() + footerHtml();
 }
 function tcPageHtml(){
   var ws = state.warnsum || {}, sig = isOn(ws.WTCSGNL) ? ws.WTCSGNL : null;
@@ -970,6 +991,12 @@ function api(type){
   return fetch('https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=' + type + '&lang=tc')
     .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); });
 }
+function fetchNowcast(){
+  var name = ui.mode === 'loc' && ui.loc.station ? ui.loc.station : ui.station;
+  var st = STATIONS.filter(function(x){ return x[0] === name; })[0] || [null,22.32,114.17];
+  return fetch(PUSH_WORKER_URL + '/nowcast?lat=' + st[1] + '&lon=' + st[2])
+    .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); });
+}
 function fetchTide(){
   var now = hkNow();
   function dayUrl(d){
@@ -996,9 +1023,9 @@ function fetchTide(){
 function loadAll(manual){
   if (state.refreshing) return Promise.resolve();
   state.refreshing = true; if (state.loaded) render();
-  return Promise.allSettled([api('rhrread'),api('fnd'),api('flw'),api('warnsum'),api('warningInfo'),fetchTide()])
+  return Promise.allSettled([api('rhrread'),api('fnd'),api('flw'),api('warnsum'),api('warningInfo'),fetchTide(),fetchNowcast()])
     .then(function(res){
-      var keys = ['rhr','fnd','flw','warnsum','warnInfo','tide'], ok = 0;
+      var keys = ['rhr','fnd','flw','warnsum','warnInfo','tide','nowcast'], ok = 0;
       res.forEach(function(r, i){ if (r.status === 'fulfilled') { state[keys[i]] = r.value; ok++; } });
       state.loaded = true;
       state.loadError = ok === 0;
