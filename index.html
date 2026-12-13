@@ -316,7 +316,7 @@ var COND = {
 function condOf(code) { return COND[parseInt(code, 10)] || ['cloudy','多雲','cloudy']; }
 
 /* ===== 狀態 ===== */
-var state = { rhr:null, fnd:null, flw:null, warnsum:null, warnInfo:null, loaded:false, loadError:false,
+var state = { rhr:null, fnd:null, flw:null, warnsum:null, warnInfo:null, tide:null, loaded:false, loadError:false,
   updatedAt:null, refreshing:false };
 var ui = {
   page: Math.min(2, Math.max(0, parseInt(localStorage.getItem('hk-weather-page') || '0', 10) || 0)),
@@ -736,6 +736,14 @@ function tilesHtml(){
   h += tile('wind', f0 ? dayLabel(f0.forecastDate) + '風勢' : '風勢', f0
     ? '<div class="windtext">' + esc(f0.forecastWind) + '</div>'
     : '<div class="nodata">暫無數據</div>');
+  var tide = state.tide;
+  var tideInner;
+  if (tide && tide.length) {
+    tideInner = tide.map(function(t){
+      return '<div class="sunrow"><span>' + (t.high ? '漲潮' : '退潮') + ' ' + t.time + '</span><span class="tabular">' + t.height.toFixed(2) + ' 米</span></div>';
+    }).join('') + '<div class="desc">鰂魚涌 · 天文台預測潮汐</div>';
+  } else tideInner = '<div class="nodata">暫無數據</div>';
+  h += '<div class="glass tile" style="grid-column:span 2">' + cardHead('waves','潮漲潮退') + tideInner + '</div>';
   return h + '</div>';
 }
 function districtsHtml(page){
@@ -910,12 +918,35 @@ function api(type){
   return fetch('https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=' + type + '&lang=tc')
     .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); });
 }
+function fetchTide(){
+  var now = hkNow();
+  function dayUrl(d){
+    return 'https://data.weather.gov.hk/weatherAPI/opendata/opendata.php?dataType=HLT&station=QUB&year=' +
+      d.getFullYear() + '&month=' + (d.getMonth()+1) + '&day=' + d.getDate() + '&rformat=json';
+  }
+  var tmr = new Date(now.getFullYear(), now.getMonth(), now.getDate()+1);
+  return Promise.all([dayUrl(now), dayUrl(tmr)].map(function(u){
+    return fetch(u).then(function(r){ return r.json(); }).catch(function(){ return null; });
+  })).then(function(days){
+    var out = [], cur = now.getHours()*60 + now.getMinutes();
+    days.forEach(function(d, di){
+      var row = d && d.data && d.data[0]; if (!row) return;
+      for (var i = 2; i + 1 < row.length; i += 2) {
+        if (!row[i]) continue;
+        var t = row[i], mins = +t.slice(0,2)*60 + +t.slice(2,4), hgt = parseFloat(row[i+1]);
+        if (di === 0 && mins < cur - 60) continue;
+        out.push({ time:(di ? '明日 ' : '') + t.slice(0,2) + ':' + t.slice(2,4), height:hgt, high:hgt >= 1.3 });
+      }
+    });
+    return out.slice(0, 4);
+  });
+}
 function loadAll(manual){
   if (state.refreshing) return Promise.resolve();
   state.refreshing = true; if (state.loaded) render();
-  return Promise.allSettled([api('rhrread'),api('fnd'),api('flw'),api('warnsum'),api('warningInfo')])
+  return Promise.allSettled([api('rhrread'),api('fnd'),api('flw'),api('warnsum'),api('warningInfo'),fetchTide()])
     .then(function(res){
-      var keys = ['rhr','fnd','flw','warnsum','warnInfo'], ok = 0;
+      var keys = ['rhr','fnd','flw','warnsum','warnInfo','tide'], ok = 0;
       res.forEach(function(r, i){ if (r.status === 'fulfilled') { state[keys[i]] = r.value; ok++; } });
       state.loaded = true;
       state.loadError = ok === 0;
