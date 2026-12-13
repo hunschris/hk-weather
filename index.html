@@ -408,35 +408,36 @@ function applySky(){
 }
 
 /* ===== 警告目錄（21 種） ===== */
-function tcOn(ws,dir){ var w=ws.WTCSGNL; if(!w) return false; var c=String(w.code);
+function isOn(w){ return !!w && w.actionCode!=='CANCEL'; }
+function tcOn(ws,dir){ var w=ws.WTCSGNL; if(!isOn(w)) return false; var c=String(w.code);
   return c===dir || c==='8'; }
 var CATALOGUE = [
   { group:'熱帶氣旋信號', items:[
-    ['一號戒備信號',function(ws){return ws.WTCSGNL&&String(ws.WTCSGNL.code)==='1';}],
-    ['三號強風信號',function(ws){return ws.WTCSGNL&&String(ws.WTCSGNL.code)==='3';}],
+    ['一號戒備信號',function(ws){return isOn(ws.WTCSGNL)&&String(ws.WTCSGNL.code)==='1';}],
+    ['三號強風信號',function(ws){return isOn(ws.WTCSGNL)&&String(ws.WTCSGNL.code)==='3';}],
     ['八號烈風或暴風信號（東北）',function(ws){return tcOn(ws,'8NE');}],
     ['八號烈風或暴風信號（西北）',function(ws){return tcOn(ws,'8NW');}],
     ['八號烈風或暴風信號（東南）',function(ws){return tcOn(ws,'8SE');}],
     ['八號烈風或暴風信號（西南）',function(ws){return tcOn(ws,'8SW');}],
-    ['九號烈風或暴風風力增強信號',function(ws){return ws.WTCSGNL&&String(ws.WTCSGNL.code)==='9';}],
-    ['十號颶風信號',function(ws){return ws.WTCSGNL&&String(ws.WTCSGNL.code)==='10';}]
+    ['九號烈風或暴風風力增強信號',function(ws){return isOn(ws.WTCSGNL)&&String(ws.WTCSGNL.code)==='9';}],
+    ['十號颶風信號',function(ws){return isOn(ws.WTCSGNL)&&String(ws.WTCSGNL.code)==='10';}]
   ]},
   { group:'暴雨警告信號', items:[
-    ['黃色暴雨警告信號',function(ws){return ws.WRAIN&&ws.WRAIN.code==='WRAINA';}],
-    ['紅色暴雨警告信號',function(ws){return ws.WRAIN&&ws.WRAIN.code==='WRAINR';}],
-    ['黑色暴雨警告信號',function(ws){return ws.WRAIN&&ws.WRAIN.code==='WRAINB';}]
+    ['黃色暴雨警告信號',function(ws){return isOn(ws.WRAIN)&&ws.WRAIN.code==='WRAINA';}],
+    ['紅色暴雨警告信號',function(ws){return isOn(ws.WRAIN)&&ws.WRAIN.code==='WRAINR';}],
+    ['黑色暴雨警告信號',function(ws){return isOn(ws.WRAIN)&&ws.WRAIN.code==='WRAINB';}]
   ]},
   { group:'其他警告', items:[
-    ['雷暴警告',function(ws){return !!ws.WTS;}],
-    ['新界北部水浸特別報告',function(ws){return !!ws.WFN;}],
-    ['山泥傾瀉警告',function(ws){return !!ws.WL;}],
-    ['強烈季候風信號',function(ws){return !!ws.WMSGNL;}],
-    ['霜凍警告',function(ws){return !!ws.WFROST;}],
-    ['黃色火災危險警告',function(ws){return ws.WFIRE&&ws.WFIRE.code==='WFIREY';}],
-    ['紅色火災危險警告',function(ws){return ws.WFIRE&&ws.WFIRE.code==='WFIRER';}],
-    ['寒冷天氣警告',function(ws){return !!ws.WCOLD;}],
-    ['酷熱天氣警告',function(ws){return !!ws.WHOT;}],
-    ['海嘯警告',function(ws){return !!ws.WTSUNAMI;}]
+    ['雷暴警告',function(ws){return isOn(ws.WTS);}],
+    ['新界北部水浸特別報告',function(ws){return isOn(ws.WFN);}],
+    ['山泥傾瀉警告',function(ws){return isOn(ws.WL);}],
+    ['強烈季候風信號',function(ws){return isOn(ws.WMSGNL);}],
+    ['霜凍警告',function(ws){return isOn(ws.WFROST);}],
+    ['黃色火災危險警告',function(ws){return isOn(ws.WFIRE)&&ws.WFIRE.code==='WFIREY';}],
+    ['紅色火災危險警告',function(ws){return isOn(ws.WFIRE)&&ws.WFIRE.code==='WFIRER';}],
+    ['寒冷天氣警告',function(ws){return isOn(ws.WCOLD);}],
+    ['酷熱天氣警告',function(ws){return isOn(ws.WHOT);}],
+    ['海嘯警告',function(ws){return isOn(ws.WTSUNAMI);}]
   ]}
 ];
 var WARN_STYLE = {
@@ -482,6 +483,7 @@ function activeWarnings(){
   var ws = state.warnsum || {}, wi = state.warnInfo || {}, out = [];
   Object.keys(ws).forEach(function(key){
     var w = ws[key] || {}, detail = wi[key] || {};
+    if (!isOn(w)) return;
     var code = (typeof w.code === 'string' && w.code.indexOf('W') === 0) ? w.code : key;
     var contents = detail.contents || w.contents || [];
     if (typeof contents === 'string') contents = [contents];
@@ -756,7 +758,7 @@ function weatherPageHtml(page){
     hourlyHtml() + tilesHtml() + districtsHtml(page) + outlookHtml() + footerHtml();
 }
 function tcPageHtml(){
-  var ws = state.warnsum || {}, sig = ws.WTCSGNL;
+  var ws = state.warnsum || {}, sig = isOn(ws.WTCSGNL) ? ws.WTCSGNL : null;
   var h = '<div class="tc-head"><span style="display:inline-flex">' + icon('tornado',28,1.7) + '</span>' +
     '<div class="ttl">熱帶氣旋路徑</div><div class="sub">香港天文台熱帶氣旋資料</div></div>';
   if (sig) {
@@ -822,7 +824,7 @@ function render(){
   renderDots();
 }
 function renderDots(){
-  var tcAlert = !!(state.warnsum && state.warnsum.WTCSGNL);
+  var tcAlert = !!(state.warnsum && isOn(state.warnsum.WTCSGNL));
   $('dotsInner').innerHTML =
     '<button aria-label="香港" class="' + (ui.page===0?'on':'') + '" onclick="goPage(0)"><span class="dot' + (ui.page===0?' on':'') + '"></span></button>' +
     '<button aria-label="現時位置" class="' + (ui.page===1?'on':'') + '" onclick="goPage(1)">' + icon('navigation',11,2,true) + '</button>' +
