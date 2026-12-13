@@ -258,9 +258,9 @@ var ICONS = {
   sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
   moon:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
   cloudy:'<path d="M10 22h9a5 5 0 0 0 1.7-9.68A7 7 0 0 0 7.1 10.6 4.5 4.5 0 0 0 6.5 19.4"/><path d="M5 16a3 3 0 1 1 .6-5.92A4.5 4.5 0 0 1 14 8.5"/>',
-  'cloud-sun':'<path d="M12 2v2M4.93 4.93l1.41 1.41M20 12h2M19.07 4.93l-1.41 1.41M15.947 12.65a4 4 0 0 0-5.925-4.128"/><path d="M13 22H7a5 5 0 1 1 4.9-6h1.1a3.5 3.5 0 0 1 0 7Z"/>',
+  'cloud-sun':'<g stroke="#ffb340"><path d="M12 2v2M4.93 4.93l1.41 1.41M20 12h2M19.07 4.93l-1.41 1.41M15.947 12.65a4 4 0 0 0-5.925-4.128"/></g><path d="M13 22H7a5 5 0 1 1 4.9-6h1.1a3.5 3.5 0 0 1 0 7Z"/>',
   'cloud-moon':'<path d="M10.2 4.2A5 5 0 0 1 16 2a7 7 0 1 1-7.8 8.4"/><path d="M13 22H7a5 5 0 1 1 4.9-6h1.1a3.5 3.5 0 0 1 0 7Z"/>',
-  'cloud-sun-rain':'<path d="M12 2v2M4.93 4.93l1.41 1.41M20 12h2M19.07 4.93l-1.41 1.41M15.947 12.65a4 4 0 0 0-5.925-4.128"/><path d="M13 15H7a5 5 0 1 1 4.9-6h1.1a3.5 3.5 0 0 1 0 7Z"/><path d="M8 19v1M12 18v1M16 19v1"/>',
+  'cloud-sun-rain':'<g stroke="#ffb340"><path d="M12 2v2M4.93 4.93l1.41 1.41M20 12h2M19.07 4.93l-1.41 1.41M15.947 12.65a4 4 0 0 0-5.925-4.128"/></g><path d="M13 15H7a5 5 0 1 1 4.9-6h1.1a3.5 3.5 0 0 1 0 7Z"/><path d="M8 19v1M12 18v1M16 19v1"/>',
   'cloud-moon-rain':'<path d="M10.2 4.2A5 5 0 0 1 16 2a7 7 0 1 1-7.8 8.4"/><path d="M13 15H7a5 5 0 1 1 4.9-6h1.1a3.5 3.5 0 0 1 0 7Z"/><path d="M8 19v1M12 18v1M16 19v1"/>',
   'cloud-rain':'<path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6M8 14v6M12 16v6"/>',
   'cloud-drizzle':'<path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M8 19v1M8 14v1M16 19v1M16 14v1M12 21v1M12 16v1"/>',
@@ -296,7 +296,7 @@ var ICONS = {
 };
 function icon(name, size, stroke, fill, cls) {
   size = size || 16; stroke = stroke || 2;
-  var sunStyle = (name==='sun'||name==='cloud-sun'||name==='cloud-sun-rain'||name==='sunrise'||name==='sunset'||name==='thermometer-sun') ? ' style="color:#ffb340"' : '';
+  var sunStyle = (name==='sun'||name==='sunrise'||name==='sunset'||name==='thermometer-sun') ? ' style="color:#ffb340"' : '';
   return '<svg class="' + (cls || '') + '"' + sunStyle + ' width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="' +
     (fill ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="' + stroke +
     '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || ICONS.cloudy) + '</svg>';
