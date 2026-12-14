@@ -31,3 +31,10 @@ self.addEventListener('notificationclick', function (e) {
     })
   );
 });
+
+/* 網頁永遠拎最新版，避免主畫面 app 開返舊版 */
+self.addEventListener('fetch', function (e) {
+  if (e.request.mode === 'navigate') {
+    e.respondWith(fetch(e.request, { cache: 'no-store' }).catch(function () { return fetch(e.request); }));
+  }
+});
