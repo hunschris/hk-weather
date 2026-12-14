@@ -217,7 +217,7 @@ a{color:#fff}
 .tc-empty .s{font-size:13px;color:rgba(255,255,255,.7);margin-top:2px;line-height:1.5}
 .tc-map{height:320px;border-radius:18px;border:.5px solid rgba(255,255,255,.2);position:relative;overflow:hidden;
   background:radial-gradient(ellipse 80% 60% at 50% 38%,#2c4470 0%,#16264e 55%,#0a1430 100%)}
-.tc-map .hk{position:absolute;left:38.3%;top:32%;color:#111;text-shadow:0 0 4px #fff;transform:translate(-50%,-100%);text-align:center;font-size:12px;color:rgba(255,255,255,.85)}
+.tc-map .hk{position:absolute;left:57.4%;top:48.2%;color:#111;text-shadow:0 0 4px #fff;transform:translate(-50%,-100%);text-align:center;font-size:12px;color:rgba(255,255,255,.85)}
 .tc-map .hk .dot{width:10px;height:10px;border-radius:50%;background:#fbbf24;border:2px solid #fff;margin:4px auto 0}
 .tc-map .maplink{position:absolute;left:0;right:0;bottom:14px;text-align:center}
 .tc-map .maplink a{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:999px;font-size:13px;font-weight:500;text-decoration:none}
@@ -882,7 +882,7 @@ function tcPageHtml(){
     if (tcInfo) h += noticeHtml('熱帶氣旋消息', tcInfo);
     if (tcMsg) h += noticeHtml('熱帶氣旋消息', tcMsg);
   }
-  h += '<div class="tc-map"><img src="https://tile.openstreetmap.org/5/25/13.png" style="position:absolute;left:0.0%;top:0.0%;width:33.334%;height:33.334%" alt=""><img src="https://tile.openstreetmap.org/5/26/13.png" style="position:absolute;left:33.333%;top:0.0%;width:33.334%;height:33.334%" alt=""><img src="https://tile.openstreetmap.org/5/27/13.png" style="position:absolute;left:66.666%;top:0.0%;width:33.334%;height:33.334%" alt=""><img src="https://tile.openstreetmap.org/5/25/14.png" style="position:absolute;left:0.0%;top:33.333%;width:33.334%;height:33.334%" alt=""><img src="https://tile.openstreetmap.org/5/26/14.png" style="position:absolute;left:33.333%;top:33.333%;width:33.334%;height:33.334%" alt=""><img src="https://tile.openstreetmap.org/5/27/14.png" style="position:absolute;left:66.666%;top:33.333%;width:33.334%;height:33.334%" alt=""><img src="https://tile.openstreetmap.org/5/25/15.png" style="position:absolute;left:0.0%;top:66.666%;width:33.334%;height:33.334%" alt=""><img src="https://tile.openstreetmap.org/5/26/15.png" style="position:absolute;left:33.333%;top:66.666%;width:33.334%;height:33.334%" alt=""><img src="https://tile.openstreetmap.org/5/27/15.png" style="position:absolute;left:66.666%;top:66.666%;width:33.334%;height:33.334%" alt="">' + tcOverlaySvg() + '<div class="hk">香港<div class="dot"></div></div>' +
+  h += '<div class="tc-map"><img src="https://tile.openstreetmap.org/6/50/26.png" style="position:absolute;left:0%;top:0%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/51/26.png" style="position:absolute;left:25%;top:0%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/52/26.png" style="position:absolute;left:50%;top:0%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/53/26.png" style="position:absolute;left:75%;top:0%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/50/27.png" style="position:absolute;left:0%;top:25%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/51/27.png" style="position:absolute;left:25%;top:25%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/52/27.png" style="position:absolute;left:50%;top:25%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/53/27.png" style="position:absolute;left:75%;top:25%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/50/28.png" style="position:absolute;left:0%;top:50%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/51/28.png" style="position:absolute;left:25%;top:50%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/52/28.png" style="position:absolute;left:50%;top:50%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/53/28.png" style="position:absolute;left:75%;top:50%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/50/29.png" style="position:absolute;left:0%;top:75%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/51/29.png" style="position:absolute;left:25%;top:75%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/52/29.png" style="position:absolute;left:50%;top:75%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/53/29.png" style="position:absolute;left:75%;top:75%;width:25.01%;height:25.01%" alt="">' + tcOverlaySvg() + '<div class="hk">香港<div class="dot"></div></div>' +
     '<div class="maplink"><a class="glass" href="https://www.hko.gov.hk/tc/wxinfo/currwx/tc_gis.htm" target="_blank" rel="noopener">' +
     icon('map-pin',14,2) + '到天文台睇熱帶氣旋路徑圖</a></div></div>';
   var strengths = [['低壓區','#98989f'],['熱帶低氣壓','#30d158'],['熱帶風暴','#0a84ff'],
@@ -1009,10 +1009,10 @@ function tcOverlaySvg(){
   var colors = {'Low Pressure Area':'#98989f','Tropical Depression':'#30d158','Tropical Storm':'#0a84ff',
     'Severe Tropical Storm':'#ffd60a','Typhoon':'#ff453a','Severe Typhoon':'#bf5af2','Super Typhoon':'#ff375f'};
   function proj(lat, lon){
-    var n = 32, x = (lon + 180) / 360 * n;
+    var n = 64, x = (lon + 180) / 360 * n;
     var rad = lat * Math.PI / 180;
     var y = (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * n;
-    return [((x - 25) / 3 * 100).toFixed(2), ((y - 13) / 3 * 100).toFixed(2)];
+    return [((x - 50) / 4 * 100).toFixed(2), ((y - 26) / 4 * 100).toFixed(2)];
   }
   var out = '<svg style="position:absolute;inset:0;width:100%;height:100%" viewBox="0 0 100 100" preserveAspectRatio="none">';
   storms.forEach(function(st){
