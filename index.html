@@ -319,7 +319,7 @@ var COND = {
 function condOf(code) { return COND[parseInt(code, 10)] || ['cloudy','多雲','cloudy']; }
 
 /* ===== 狀態 ===== */
-var state = { rhr:null, fnd:null, flw:null, warnsum:null, warnInfo:null, tide:null, nowcast:null, loaded:false, loadError:false,
+var state = { rhr:null, fnd:null, flw:null, warnsum:null, warnInfo:null, tide:null, nowcast:null, tc:null, loaded:false, loadError:false,
   updatedAt:null, refreshing:false };
 var ui = {
   page: localStorage.getItem('hk-weather-page') === '2' ? 1 : 0,
@@ -882,7 +882,7 @@ function tcPageHtml(){
     if (tcInfo) h += noticeHtml('熱帶氣旋消息', tcInfo);
     if (tcMsg) h += noticeHtml('熱帶氣旋消息', tcMsg);
   }
-  h += '<div class="tc-map"><img src="https://tile.openstreetmap.org/5/25/13.png" style="position:absolute;left:0.0%;top:0.0%;width:33.334%;height:33.334%" alt=""><img src="https://tile.openstreetmap.org/5/26/13.png" style="position:absolute;left:33.333%;top:0.0%;width:33.334%;height:33.334%" alt=""><img src="https://tile.openstreetmap.org/5/27/13.png" style="position:absolute;left:66.666%;top:0.0%;width:33.334%;height:33.334%" alt=""><img src="https://tile.openstreetmap.org/5/25/14.png" style="position:absolute;left:0.0%;top:33.333%;width:33.334%;height:33.334%" alt=""><img src="https://tile.openstreetmap.org/5/26/14.png" style="position:absolute;left:33.333%;top:33.333%;width:33.334%;height:33.334%" alt=""><img src="https://tile.openstreetmap.org/5/27/14.png" style="position:absolute;left:66.666%;top:33.333%;width:33.334%;height:33.334%" alt=""><img src="https://tile.openstreetmap.org/5/25/15.png" style="position:absolute;left:0.0%;top:66.666%;width:33.334%;height:33.334%" alt=""><img src="https://tile.openstreetmap.org/5/26/15.png" style="position:absolute;left:33.333%;top:66.666%;width:33.334%;height:33.334%" alt=""><img src="https://tile.openstreetmap.org/5/27/15.png" style="position:absolute;left:66.666%;top:66.666%;width:33.334%;height:33.334%" alt=""><div class="hk">香港<div class="dot"></div></div>' +
+  h += '<div class="tc-map"><img src="https://tile.openstreetmap.org/5/25/13.png" style="position:absolute;left:0.0%;top:0.0%;width:33.334%;height:33.334%" alt=""><img src="https://tile.openstreetmap.org/5/26/13.png" style="position:absolute;left:33.333%;top:0.0%;width:33.334%;height:33.334%" alt=""><img src="https://tile.openstreetmap.org/5/27/13.png" style="position:absolute;left:66.666%;top:0.0%;width:33.334%;height:33.334%" alt=""><img src="https://tile.openstreetmap.org/5/25/14.png" style="position:absolute;left:0.0%;top:33.333%;width:33.334%;height:33.334%" alt=""><img src="https://tile.openstreetmap.org/5/26/14.png" style="position:absolute;left:33.333%;top:33.333%;width:33.334%;height:33.334%" alt=""><img src="https://tile.openstreetmap.org/5/27/14.png" style="position:absolute;left:66.666%;top:33.333%;width:33.334%;height:33.334%" alt=""><img src="https://tile.openstreetmap.org/5/25/15.png" style="position:absolute;left:0.0%;top:66.666%;width:33.334%;height:33.334%" alt=""><img src="https://tile.openstreetmap.org/5/26/15.png" style="position:absolute;left:33.333%;top:66.666%;width:33.334%;height:33.334%" alt=""><img src="https://tile.openstreetmap.org/5/27/15.png" style="position:absolute;left:66.666%;top:66.666%;width:33.334%;height:33.334%" alt="">' + tcOverlaySvg() + '<div class="hk">香港<div class="dot"></div></div>' +
     '<div class="maplink"><a class="glass" href="https://www.hko.gov.hk/tc/wxinfo/currwx/tc_gis.htm" target="_blank" rel="noopener">' +
     icon('map-pin',14,2) + '到天文台睇熱帶氣旋路徑圖</a></div></div>';
   var strengths = [['低壓區','#98989f'],['熱帶低氣壓','#30d158'],['熱帶風暴','#0a84ff'],
@@ -999,6 +999,43 @@ function fetchNowcast(){
   return fetch(PUSH_WORKER_URL + '/nowcast?lat=' + st[1] + '&lon=' + st[2])
     .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); });
 }
+function fetchTc(){
+  return fetch(PUSH_WORKER_URL + '/tc')
+    .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); });
+}
+function tcOverlaySvg(){
+  var storms = state.tc && state.tc.storms || [];
+  if (!storms.length) return '';
+  var colors = {'Low Pressure Area':'#98989f','Tropical Depression':'#30d158','Tropical Storm':'#0a84ff',
+    'Severe Tropical Storm':'#ffd60a','Typhoon':'#ff453a','Severe Typhoon':'#bf5af2','Super Typhoon':'#ff375f'};
+  function proj(lat, lon){
+    var n = 32, x = (lon + 180) / 360 * n;
+    var rad = lat * Math.PI / 180;
+    var y = (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * n;
+    return [((x - 25) / 3 * 100).toFixed(2), ((y - 13) / 3 * 100).toFixed(2)];
+  }
+  var out = '<svg style="position:absolute;inset:0;width:100%;height:100%" viewBox="0 0 100 100" preserveAspectRatio="none">';
+  storms.forEach(function(st){
+    var past = st.points.filter(function(q){ return q.kind !== 'forecast'; });
+    var fc = st.points.filter(function(q){ return q.kind !== 'past'; });
+    function line(pts, color, dash){
+      if (pts.length < 2) return '';
+      return '<polyline fill="none" stroke="' + color + '" stroke-width="0.7" ' +
+        (dash ? 'stroke-dasharray="1.6 1.2" ' : '') + 'points="' +
+        pts.map(function(q){ return proj(q.lat, q.lon).join(','); }).join(' ') + '"/>';
+    }
+    out += line(past, '#2563eb', false) + line(fc, '#dc2626', true);
+    st.points.forEach(function(q){
+      var xy = proj(q.lat, q.lon);
+      out += '<circle cx="' + xy[0] + '" cy="' + xy[1] + '" r="' + (q.kind === 'analysis' ? 1.6 : 1.1) +
+        '" fill="' + (colors[q.cls] || '#fff') + '" stroke="#fff" stroke-width="0.35"/>';
+    });
+    var cur = st.points.filter(function(q){ return q.kind === 'analysis'; })[0];
+    if (cur) { var c = proj(cur.lat, cur.lon);
+      out += '<text x="' + c[0] + '" y="' + (parseFloat(c[1]) - 3) + '" font-size="4" fill="#111" text-anchor="middle" style="paint-order:stroke;stroke:#fff;stroke-width:0.8">' + esc(st.name || '') + '</text>'; }
+  });
+  return out + '</svg>';
+}
 function fetchTide(){
   var now = hkNow();
   function dayUrl(d){
@@ -1025,9 +1062,9 @@ function fetchTide(){
 function loadAll(manual){
   if (state.refreshing) return Promise.resolve();
   state.refreshing = true; if (state.loaded) render();
-  return Promise.allSettled([api('rhrread'),api('fnd'),api('flw'),api('warnsum'),api('warningInfo'),fetchTide(),fetchNowcast()])
+  return Promise.allSettled([api('rhrread'),api('fnd'),api('flw'),api('warnsum'),api('warningInfo'),fetchTide(),fetchNowcast(),fetchTc()])
     .then(function(res){
-      var keys = ['rhr','fnd','flw','warnsum','warnInfo','tide','nowcast'], ok = 0;
+      var keys = ['rhr','fnd','flw','warnsum','warnInfo','tide','nowcast','tc'], ok = 0;
       res.forEach(function(r, i){ if (r.status === 'fulfilled') { state[keys[i]] = r.value; ok++; } });
       state.loaded = true;
       state.loadError = ok === 0;
