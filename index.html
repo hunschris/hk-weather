@@ -578,7 +578,7 @@ function warnCardHtml(page){
                    : '<span class="pill none">無生效警告</span>') +
     '<span class="chev' + (open?' open':'') + '">' + icon('chevron-down',16,2) + '</span></button>';
   if (!active.length) {
-    h += '<div class="nowarn"><span style="color:#6ee7b7;display:inline-flex">' + icon('shield-check',26,1.6) + '</span>' +
+    h += '<div class="nowarn"><span style="color:#6ee7b7;display:inline-flex">' + icon('circle-check',26,1.6) + '</span>' +
       '<div><div class="t">現時無生效嘅天氣警告</div>' +
       '<div class="s">天文台更新時間 ' + fmtDateTime(state.rhr && state.rhr.updateTime) + '</div></div></div>';
   }
@@ -876,7 +876,7 @@ function tcPageHtml(){
   var tcInfo = state.flw && state.flw.tcInfo, tcMsg = state.rhr && state.rhr.tcmessage;
   if (!sig && !tcInfo && !tcMsg) {
     h += '<div class="glass card"><div class="tc-empty"><span style="color:#6ee7b7;display:inline-flex">' +
-      icon('shield-check',26,1.6) + '</span><div><div class="t">現時無熱帶氣旋影響香港</div>' +
+      icon('circle-check',26,1.6) + '</span><div><div class="t">現時無熱帶氣旋影響香港</div>' +
       '<div class="s">南海及西北太平洋暫無熱帶氣旋路徑資料需要顯示。</div></div></div></div>';
   } else {
     if (tcInfo) h += noticeHtml('熱帶氣旋消息', tcInfo);
