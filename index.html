@@ -697,8 +697,7 @@ function hourlyHtml(){
   var h = '<div class="glass card"><div class="cardhead">' + icon('cloud-rain',13,2.2) +
     '<span>逐小時降雨機率</span>' +
     '<button class="refresh-pill" onclick="fetchHourly(true)">' +
-    icon('refresh-cw',12,2,false, ui.hourly.status==='loading' ? 'spin' : '') + '更新</button></div>' +
-    '<div class="hourly-sub">未來 24 小時 · 香港 · Open-Meteo 數據（非天文台數據）</div>';
+    icon('refresh-cw',12,2,false, ui.hourly.status==='loading' ? 'spin' : '') + '更新</button></div>';
   if (ui.hourly.status === 'loading' || ui.hourly.status === 'idle') {
     h += '<div class="hourly-state">' + icon('refresh-cw',15,2,false,'spin') + '載入中…</div>';
   } else if (ui.hourly.status === 'error' || !ui.hourly.items) {
