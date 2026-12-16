@@ -552,11 +552,12 @@ function heroHtml(page){
     note = '<div class="note">更新時間 ' + fmtTime(state.rhr && state.rhr.updateTime) + '</div>';
   }
   var displayName = name === '香港天文台' ? '香港' : name;
-  var f0 = state.fnd && state.fnd.weatherForecast && state.fnd.weatherForecast[0];
-  var hilo = ui.todayHiLo ? '<div class="hilo">今日最高 ' + ui.todayHiLo.hi +
-    '°　最低 ' + ui.todayHiLo.lo + '°</div>'
-    : (f0 ? '<div class="hilo">' + dayLabel(f0.forecastDate) + '最高 ' + f0.forecastMaxtemp.value +
-    '°　最低 ' + f0.forecastMintemp.value + '°</div>' : '');
+  var fcList = (state.fnd && state.fnd.weatherForecast) || [];
+  var nowHk = hkNow();
+  var todayKey = '' + nowHk.getFullYear() + pad(nowHk.getMonth()+1) + pad(nowHk.getDate());
+  var f0 = fcList.filter(function(d){ return d.forecastDate === todayKey; })[0] || fcList[0];
+  var hilo = f0 ? '<div class="hilo">' + dayLabel(f0.forecastDate) + '最高 ' + f0.forecastMaxtemp.value +
+    '°　最低 ' + f0.forecastMintemp.value + '°</div>' : '';
   var warnMsg = state.rhr && state.rhr.warningMessage;
   var warnline = warnMsg ? '<div class="warnline">' + esc(warnMsg) + '</div>' : '';
   return '<div class="hero">' + segHtml() + pill +
@@ -1077,7 +1078,7 @@ function fetchHourly(manual){
   if (ui.hourly.status === 'loading') return Promise.resolve();
   ui.hourly.status = 'loading'; if (state.loaded) render();
   var url = 'https://api.open-meteo.com/v1/forecast?latitude=22.32&longitude=114.17' +
-    '&hourly=precipitation_probability&daily=temperature_2m_max,temperature_2m_min&timezone=Asia%2FHong_Kong&forecast_days=3';
+    '&hourly=precipitation_probability&timezone=Asia%2FHong_Kong&forecast_days=3';
   return fetch(url).then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(function(d){
       var times = d.hourly && d.hourly.time || [], pcts = d.hourly && d.hourly.precipitation_probability || [];
@@ -1093,9 +1094,6 @@ function fetchHourly(manual){
           pct: pcts[j] == null ? null : Math.round(pcts[j]) });
       }
       if (!items.length) throw new Error('empty');
-      var dmax = d.daily && d.daily.temperature_2m_max, dmin = d.daily && d.daily.temperature_2m_min;
-      if (dmax && dmin && dmax[0] != null && dmin[0] != null)
-        ui.todayHiLo = { hi: Math.round(dmax[0]), lo: Math.round(dmin[0]) };
       ui.hourly = { status:'ok', items:items };
       render();
     })
