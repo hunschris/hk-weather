@@ -319,7 +319,7 @@ var COND = {
 function condOf(code) { return COND[parseInt(code, 10)] || ['cloudy','多雲','cloudy']; }
 
 /* ===== 狀態 ===== */
-var state = { rhr:null, fnd:null, flw:null, warnsum:null, warnInfo:null, tide:null, nowcast:null, tc:null, loaded:false, loadError:false,
+var state = { rhr:null, fnd:null, flw:null, warnsum:null, warnInfo:null, tide:null, nowcast:null, tc:null, hilo:null, loaded:false, loadError:false,
   updatedAt:null, refreshing:false };
 var ui = {
   page: localStorage.getItem('hk-weather-page') === '2' ? 1 : 0,
@@ -555,9 +555,18 @@ function heroHtml(page){
   var fcList = (state.fnd && state.fnd.weatherForecast) || [];
   var nowHk = hkNow();
   var todayKey = '' + nowHk.getFullYear() + pad(nowHk.getMonth()+1) + pad(nowHk.getDate());
-  var f0 = fcList.filter(function(d){ return d.forecastDate === todayKey; })[0] || fcList[0];
-  var hilo = f0 ? '<div class="hilo">' + dayLabel(f0.forecastDate) + '最高 ' + f0.forecastMaxtemp.value +
-    '°　最低 ' + f0.forecastMintemp.value + '°</div>' : '';
+  var f0 = fcList.filter(function(d){ return d.forecastDate === todayKey; })[0];
+  var hiloVal = null;
+  if (f0) {
+    hiloVal = { date: todayKey, hi: f0.forecastMaxtemp.value, lo: f0.forecastMintemp.value };
+    try { localStorage.setItem('hk-weather-hilo', JSON.stringify(hiloVal)); } catch(e){}
+  } else if (state.hilo && state.hilo.date === todayKey) {
+    hiloVal = state.hilo;
+  } else {
+    try { var c = JSON.parse(localStorage.getItem('hk-weather-hilo') || 'null');
+      if (c && c.date === todayKey) hiloVal = c; } catch(e){}
+  }
+  var hilo = hiloVal ? '<div class="hilo">今日最高 ' + hiloVal.hi + '°　最低 ' + hiloVal.lo + '°</div>' : '';
   var warnMsg = state.rhr && state.rhr.warningMessage;
   var warnline = warnMsg ? '<div class="warnline">' + esc(warnMsg) + '</div>' : '';
   return '<div class="hero">' + segHtml() + pill +
@@ -1037,6 +1046,9 @@ function tcOverlaySvg(){
   });
   return out + '</svg>';
 }
+function fetchHilo(){
+  return fetch(PUSH_WORKER_URL + '/today-hilo').then(function(r){ return r.json(); });
+}
 function fetchTide(){
   var now = hkNow();
   function dayUrl(d){
@@ -1063,9 +1075,9 @@ function fetchTide(){
 function loadAll(manual){
   if (state.refreshing) return Promise.resolve();
   state.refreshing = true; if (state.loaded) render();
-  return Promise.allSettled([api('rhrread'),api('fnd'),api('flw'),api('warnsum'),api('warningInfo'),fetchTide(),fetchNowcast(),fetchTc()])
+  return Promise.allSettled([api('rhrread'),api('fnd'),api('flw'),api('warnsum'),api('warningInfo'),fetchTide(),fetchNowcast(),fetchTc(),fetchHilo()])
     .then(function(res){
-      var keys = ['rhr','fnd','flw','warnsum','warnInfo','tide','nowcast','tc'], ok = 0;
+      var keys = ['rhr','fnd','flw','warnsum','warnInfo','tide','nowcast','tc','hilo'], ok = 0;
       res.forEach(function(r, i){ if (r.status === 'fulfilled') { state[keys[i]] = r.value; ok++; } });
       state.loaded = true;
       state.loadError = ok === 0;
