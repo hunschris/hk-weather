@@ -281,12 +281,13 @@ a{color:#fff}
 
 
 /* ===== 新增城市 ===== */
-#addCityBtn{position:fixed;top:calc(env(safe-area-inset-top) + 14px);right:16px;z-index:8;width:44px;height:44px;min-height:44px;
+.page-topbar{display:flex;justify-content:flex-end;align-items:center;height:44px;margin-top:14px}
+.page-topbar + .hero{padding-top:8px}
+.add-city-btn{width:44px;height:44px;min-height:44px;flex-shrink:0;
   border-radius:50%;font-size:26px;font-weight:300;line-height:1;display:flex;align-items:center;justify-content:center;
   background:rgba(255,255,255,.18);border:.5px solid rgba(255,255,255,.35);color:#fff;
   -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 4px 16px rgba(0,0,0,.18)}
-#addCityBtn:active{background:rgba(255,255,255,.35)}
-#addCityBtn.hide{display:none}
+.add-city-btn:active{background:rgba(255,255,255,.35)}
 #citySheet{position:fixed;inset:0;z-index:20;display:none;background:rgba(8,12,20,.55);
   -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 #citySheet.open{display:block}
@@ -355,7 +356,6 @@ a{color:#fff}
     <div class="wx-attr" id="wxAttr">Esri, HERE, Garmin, © OpenStreetMap contributors</div>
   </div></section>
 </div>
-<button id="addCityBtn" aria-label="新增城市" onclick="openCitySheet()">+</button>
 <div id="citySheet" onclick="if(event.target===this)closeCitySheet()">
   <div class="city-sheet-panel">
     <div class="city-sheet-head"><div class="ttl">新增城市</div>
@@ -666,6 +666,9 @@ function stationTemp(name){
   var data = state.rhr && state.rhr.temperature && state.rhr.temperature.data || [];
   for (var i=0;i<data.length;i++) if (data[i].place === name) return data[i].value;
   return null;
+}
+function addCityBtnHtml(){
+  return '<div class="page-topbar"><button class="add-city-btn" aria-label="新增城市" onclick="openCitySheet()">+</button></div>';
 }
 function segHtml(){
   return '<div class="seg"><button class="' + (ui.mode==='hk'?'on':'') + '" onclick="setMode(\'hk\')">香港</button>' +
@@ -1012,7 +1015,7 @@ function weatherPageHtml(){
   var top = (ui.mode === 'loc' && ui.loc.status !== 'ok')
     ? '<div class="hero">' + segHtml() + '</div>' + unlocatedHtml()
     : heroHtml(0);
-  return top + warnCardHtml(0) + localForecastHtml() + nineDayHtml(0) +
+  return addCityBtnHtml() + top + warnCardHtml(0) + localForecastHtml() + nineDayHtml(0) +
     nowcastHtml() + hourlyHtml() + tilesHtml() + districtsHtml(0) + outlookHtml() + footerHtml();
 }
 function tcPageHtml(){
@@ -1068,13 +1071,13 @@ function render(){
   if (!state.loaded) {
     var load = '<div class="center-state"><span style="color:rgba(255,255,255,.85);display:inline-flex">' +
       icon('cloud-sun',56,1.2) + '</span><div class="load">載入天氣資料中…</div></div>';
-    $('col0').innerHTML = load; $('col2').innerHTML = load; renderCityCols();
+    $('col0').innerHTML = addCityBtnHtml() + load; $('col2').innerHTML = load; renderCityCols();
   } else if (state.loadError && !state.rhr) {
     var err = '<div class="center-state"><span style="color:rgba(255,255,255,.85);display:inline-flex">' +
       icon('cloudy',56,1.2) + '</span><div class="t">暫時未能取得天氣資料</div>' +
       '<div class="s">請檢查網絡連線後再試。</div>' +
       '<button class="glass loc-btn" onclick="loadAll(true)">' + icon('refresh-cw',16,2) + '重新載入</button></div>';
-    $('col0').innerHTML = err; $('col2').innerHTML = err; renderCityCols();
+    $('col0').innerHTML = addCityBtnHtml() + err; $('col2').innerHTML = err; renderCityCols();
   } else {
     $('col0').innerHTML = weatherPageHtml();
     $('col2').innerHTML = tcPageHtml();
@@ -1083,7 +1086,6 @@ function render(){
   renderDots();
 }
 function renderDots(){
-  $('addCityBtn').classList.toggle('hide', ui.page >= tcPageIdx());
   var tcAlert = !!(state.warnsum && isOn(state.warnsum.WTCSGNL));
   var h = '<button aria-label="香港天氣" class="' + (ui.page===0?'on':'') + '" onclick="goPage(0)"><span class="dot' + (ui.page===0?' on':'') + '"></span></button>';
   cities.forEach(function(c, i){
@@ -2010,13 +2012,13 @@ function cityPageHtml(c){
   var cd = cityData[c.id];
   var sub = [c.admin1, c.country].filter(Boolean).join(' · ');
   if (!cd || (cd.status === 'loading' && !cd.data)) {
-    return '<div class="hero"><div class="place">' + esc(c.name) + '</div>' +
+    return addCityBtnHtml() + '<div class="hero"><div class="place">' + esc(c.name) + '</div>' +
       (sub ? '<div class="note">' + esc(sub) + '</div>' : '') + '</div>' +
       '<div class="center-state" style="min-height:40dvh"><span style="color:rgba(255,255,255,.85);display:inline-flex">' +
       icon('cloud-sun',56,1.2) + '</span><div class="load">載入天氣資料中…</div></div>';
   }
   if (cd.status === 'error' && !cd.data) {
-    return '<div class="hero"><div class="place">' + esc(c.name) + '</div></div>' +
+    return addCityBtnHtml() + '<div class="hero"><div class="place">' + esc(c.name) + '</div></div>' +
       '<div class="center-state" style="min-height:40dvh"><div class="t">暫時未能取得天氣資料</div>' +
       '<div class="s">請檢查網絡連線後再試。</div>' +
       '<button class="glass loc-btn" onclick="fetchCityById(\'' + c.id + '\',true)">' + icon('refresh-cw',16,2) + '重新載入</button></div>' +
@@ -2027,7 +2029,7 @@ function cityPageHtml(c){
   var todayStr = (cur.time || '').slice(0,10);
   var hi = daily.temperature_2m_max && daily.temperature_2m_max[0];
   var lo = daily.temperature_2m_min && daily.temperature_2m_min[0];
-  var h = '<div class="hero">' +
+  var h = addCityBtnHtml() + '<div class="hero">' +
     '<div class="place">' + esc(c.name) + '</div>' +
     '<div class="temp tabular">' + (cur.temperature_2m == null ? '--' : Math.round(cur.temperature_2m)) + '°</div>' +
     '<div class="cond">' + icon(cond[0],22,1.8) + '<span>' + esc(cond[1]) + '</span></div>' +
