@@ -286,6 +286,7 @@ a{color:#fff}
     <div class="tiles" id="wxBase"></div>
     <canvas id="wxCanvas"></canvas>
     <div class="tiles" id="wxRain"></div>
+    <div class="tiles" id="wxLabels" style="pointer-events:none"></div>
     <div class="wx-hk" id="wxHk">香港<div class="dot"></div></div>
     <div class="wx-top">
       <div class="wx-title">天氣地圖</div>
@@ -312,7 +313,7 @@ a{color:#fff}
       <div class="wx-legend" id="wxLegend"></div>
       <div class="wx-legend-labels" id="wxLegendLabels"></div>
     </div>
-    <div class="wx-attr" id="wxAttr">© OpenStreetMap © CARTO</div>
+    <div class="wx-attr" id="wxAttr">Esri, HERE, Garmin, © OpenStreetMap contributors</div>
   </div></section>
 </div>
 <nav id="dots"><div class="inner" id="dotsInner"></div></nav>
@@ -1246,22 +1247,22 @@ function initPushState(){
   }).catch(function(){ pushState.status = 'idle'; });
 }
 
-/* ===== 天氣地圖（雨：RainViewer 雷達；風／雲：Open-Meteo 格點預報；底圖 CARTO） ===== */
+/* ===== 天氣地圖（雨：RainViewer 雷達；風／雲：Open-Meteo 格點預報；底圖 Esri 深灰（免 key）） ===== */
 var wx = {
   inited:false, loading:false, layer:'rain',
   lat:22.6, lon:114.4, zoom:5.7,
   frames:[], frameIdx:0, host:'',
   grid:null, hourIdx:0, hourStart:0,
   playing:false, playTimer:null, raf:0, particles:[],
-  baseTiles:{}, rainTiles:{}
+  baseTiles:{}, rainTiles:{}, labelTiles:{}
 };
 var WX_LEGENDS = {
   rain:{ grad:'linear-gradient(90deg,#7dd3fc,#38bdf8,#22c55e,#eab308,#f97316,#ef4444,#d946ef)',
-         labels:['微雨','小雨','中雨','大雨','暴雨'], sub:'雨雲雷達 · 過去兩小時', attr:'© OpenStreetMap © CARTO · 雷達 RainViewer' },
+         labels:['微雨','小雨','中雨','大雨','暴雨'], sub:'雨雲雷達 · 過去兩小時', attr:'Esri, HERE, Garmin, © OpenStreetMap contributors · 雷達 RainViewer' },
   wind:{ grad:'linear-gradient(90deg,#1e40af,#0ea5e9,#22c55e,#eab308,#f97316,#ef4444)',
-         labels:['0','15','30','45','60+ km/h'], sub:'風速預報 · 未來 48 小時', attr:'© OpenStreetMap © CARTO · 風 Open-Meteo' },
+         labels:['0','15','30','45','60+ km/h'], sub:'風速預報 · 未來 48 小時', attr:'Esri, HERE, Garmin, © OpenStreetMap contributors · 風 Open-Meteo' },
   cloud:{ grad:'linear-gradient(90deg,rgba(255,255,255,.05),rgba(255,255,255,.45),#fff)',
-         labels:['晴朗','多雲','密雲'], sub:'雲量預報 · 未來 48 小時', attr:'© OpenStreetMap © CARTO · 雲 Open-Meteo' }
+         labels:['晴朗','多雲','密雲'], sub:'雲量預報 · 未來 48 小時', attr:'Esri, HERE, Garmin, © OpenStreetMap contributors · 雲 Open-Meteo' }
 };
 function wxOnPage(n){
   if (n === 2) { wxInit(); wxStartAnim(); }
@@ -1470,7 +1471,10 @@ function wxDraw(){
   var box = $('wxmap'); if (!box || !box.clientWidth) return;
   var w = box.clientWidth, h = box.clientHeight;
   wxDrawTiles($('wxBase'), wx.baseTiles, function(z, x, y){
-    return 'https://' + 'abcd'[(x + y) % 4] + '.basemaps.cartocdn.com/dark_all/' + z + '/' + x + '/' + y + '.png';
+    return 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/' + z + '/' + y + '/' + x;
+  });
+  wxDrawTiles($('wxLabels'), wx.labelTiles, function(z, x, y){
+    return 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/' + z + '/' + y + '/' + x;
   });
   var rainEl = $('wxRain');
   if (wx.layer === 'rain' && wx.frames[wx.frameIdx]) {
