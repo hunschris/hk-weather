@@ -236,14 +236,18 @@ a{color:#fff}
 .seg{display:inline-flex;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:3px;margin-bottom:10px}
 .seg button{padding:6px 18px;border-radius:999px;font-size:14px;color:rgba(255,255,255,.8)}
 .seg button.on{background:#fff;color:#1c2b45;font-weight:600}
-#dots{position:fixed;left:0;right:0;bottom:0;z-index:5;background:linear-gradient(0deg,rgba(0,0,0,.3),transparent);
-  padding-bottom:env(safe-area-inset-bottom);pointer-events:none}
-#dots .inner{display:flex;justify-content:center;gap:4px;padding-top:32px;padding-bottom:4px}
-#dots button{width:32px;height:32px;min-height:32px;display:flex;align-items:center;justify-content:center;pointer-events:auto}
-#dots .dot{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.4)}
-#dots .dot.on{background:#fff}
-#dots svg{color:rgba(255,255,255,.4)}
-#dots button.on svg{color:#fff}
+#dots{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;justify-content:center;
+  padding-bottom:calc(env(safe-area-inset-bottom) + 8px);pointer-events:none}
+#dots .inner{display:inline-flex;justify-content:center;gap:2px;padding:3px;
+  background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.25);border-radius:999px;
+  -webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);
+  box-shadow:0 4px 16px rgba(0,0,0,.18);pointer-events:auto}
+#dots button{width:36px;height:32px;min-height:32px;display:flex;align-items:center;justify-content:center;pointer-events:auto;border-radius:999px}
+#dots button.on{background:#fff}
+#dots .dot{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.55)}
+#dots .dot.on{background:#1c2b45}
+#dots svg{color:rgba(255,255,255,.55)}
+#dots button.on svg{color:#1c2b45}
 #dots button.tc-alert:not(.on) svg{color:#fcd34d}
 
 /* ===== 天氣地圖頁 ===== */
