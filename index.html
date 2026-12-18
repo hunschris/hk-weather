@@ -251,7 +251,7 @@ a{color:#fff}
 #wxmap{position:relative;height:100%;background:#1a1d21;touch-action:none;overflow:hidden;user-select:none;-webkit-user-select:none}
 #wxmap .tiles{position:absolute;inset:0;overflow:hidden}
 #wxmap .tiles img{position:absolute;width:256px;height:256px;pointer-events:none}
-#wxRain{opacity:.78}
+#wxRain,#wxRainB{opacity:0;transition:opacity .28s ease;pointer-events:none}
 #wxCanvas{position:absolute;inset:0;pointer-events:none}
 .wx-top{position:absolute;top:0;left:0;right:0;z-index:6;padding:calc(env(safe-area-inset-top) + 14px) 14px 0;pointer-events:none}
 .wx-title{font-size:26px;font-weight:600;text-shadow:0 1px 8px rgba(0,0,0,.7)}
@@ -267,6 +267,11 @@ a{color:#fff}
 #wxTime{font-size:16px;font-weight:600;white-space:nowrap}
 #wxRead{font-size:13px;color:rgba(255,255,255,.8);margin-left:auto;text-align:right}
 #wxSlider{width:100%;margin:8px 0 2px;accent-color:#ffd60a;height:28px}
+#wxSegMark{display:none;margin:0 2px 2px;font-size:11px;color:rgba(255,255,255,.55)}
+#wxSegMark.on{display:flex}
+#wxSegMark span{overflow:hidden;white-space:nowrap;padding-top:3px;border-top:2px solid rgba(255,255,255,.25)}
+#wxSegMark span.fc{text-align:right;border-top-color:rgba(125,211,252,.45)}
+#wxSegMark span.act{color:#ffd60a;font-weight:700;border-top-color:#ffd60a}
 .wx-legend{height:8px;border-radius:4px;margin-top:2px}
 .wx-legend-labels{display:flex;justify-content:space-between;font-size:11px;color:rgba(255,255,255,.75);margin-top:3px}
 .wx-attr{position:absolute;left:10px;bottom:calc(env(safe-area-inset-bottom) + 34px);z-index:5;font-size:10px;color:rgba(255,255,255,.55);text-shadow:0 1px 4px #000}
@@ -286,11 +291,12 @@ a{color:#fff}
     <div class="tiles" id="wxBase"></div>
     <canvas id="wxCanvas"></canvas>
     <div class="tiles" id="wxRain"></div>
+    <div class="tiles" id="wxRainB"></div>
     <div class="tiles" id="wxLabels" style="pointer-events:none"></div>
     <div class="wx-hk" id="wxHk">香港<div class="dot"></div></div>
     <div class="wx-top">
       <div class="wx-title">天氣地圖</div>
-      <div class="wx-sub" id="wxSub">雨雲雷達 · 過去兩小時</div>
+      <div class="wx-sub" id="wxSub">雨：雷達過去 2 小時 → 預報未來 48 小時</div>
       <div class="wx-seg" id="wxSeg">
         <button data-layer="rain" class="on" onclick="wxSetLayer('rain')">🌧 雨</button>
         <button data-layer="wind" onclick="wxSetLayer('wind')">💨 風</button>
@@ -310,6 +316,7 @@ a{color:#fff}
         <div id="wxRead"></div>
       </div>
       <input type="range" id="wxSlider" min="0" max="0" value="0" step="1" aria-label="時間">
+      <div id="wxSegMark"></div>
       <div class="wx-legend" id="wxLegend"></div>
       <div class="wx-legend-labels" id="wxLegendLabels"></div>
     </div>
@@ -1247,18 +1254,19 @@ function initPushState(){
   }).catch(function(){ pushState.status = 'idle'; });
 }
 
-/* ===== 天氣地圖（雨：RainViewer 雷達；風／雲：Open-Meteo 格點預報；底圖 Esri 深灰（免 key）） ===== */
+/* ===== 天氣地圖（雨：RainViewer 雷達過去 2 小時 + Open-Meteo 降雨預報未來 48 小時；風／雲：Open-Meteo 格點；底圖 Esri 深灰（免 key）） ===== */
 var wx = {
   inited:false, loading:false, layer:'rain',
   lat:22.6, lon:114.4, zoom:5.7,
   frames:[], frameIdx:0, host:'',
   grid:null, hourIdx:0, hourStart:0,
   playing:false, playTimer:null, raf:0, particles:[],
-  baseTiles:{}, rainTiles:{}, labelTiles:{}
+  baseTiles:{}, rainTiles:{}, rainTilesB:{}, labelTiles:{},
+  rainFrontIsB:false, rainShownPath:null, rainPendingPath:null, rainToken:0, rainImgCache:{}
 };
 var WX_LEGENDS = {
   rain:{ grad:'linear-gradient(90deg,#7dd3fc,#38bdf8,#22c55e,#eab308,#f97316,#ef4444,#d946ef)',
-         labels:['微雨','小雨','中雨','大雨','暴雨'], sub:'雨雲雷達 · 過去兩小時', attr:'Esri, HERE, Garmin, © OpenStreetMap contributors · 雷達 RainViewer' },
+         labels:['0','1','2.5','7','15+ mm/h'], sub:'雨：雷達過去 2 小時 → 預報未來 48 小時', attr:'Esri, HERE, Garmin, © OpenStreetMap contributors · 雷達 RainViewer · 預報 Open-Meteo' },
   wind:{ grad:'linear-gradient(90deg,#1e40af,#0ea5e9,#22c55e,#eab308,#f97316,#ef4444)',
          labels:['0','15','30','45','60+ km/h'], sub:'風速預報 · 未來 48 小時', attr:'Esri, HERE, Garmin, © OpenStreetMap contributors · 風 Open-Meteo' },
   cloud:{ grad:'linear-gradient(90deg,rgba(255,255,255,.05),rgba(255,255,255,.45),#fff)',
@@ -1302,7 +1310,7 @@ function wxLoad(){
   for (la = 16; la <= 28; la++) for (lo = 106; lo <= 122; lo++) { lats.push(la); lons.push(lo); }
   var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lats.join(',') +
     '&longitude=' + lons.join(',') +
-    '&hourly=wind_speed_10m,wind_direction_10m,cloud_cover&forecast_days=3&timezone=Asia%2FHong_Kong';
+    '&hourly=wind_speed_10m,wind_direction_10m,cloud_cover,precipitation&forecast_days=3&timezone=Asia%2FHong_Kong';
   jobs.push(fetch(url)
     .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(function(arr){ wxBuildGrid(arr); }));
@@ -1312,7 +1320,7 @@ function wxLoad(){
     if (failed === jobs.length) {
       wxStatus('暫時未能取得地圖資料<br><button onclick="wxLoad()">重新載入</button>');
     } else wxStatus(null);
-    wxSyncTimeline(); wxDraw();
+    wxSyncTimeline(); wxDraw(); wxSchedulePreload(true);
   });
   wxSyncTimeline(); wxDraw();
 }
@@ -1320,16 +1328,17 @@ function wxBuildGrid(arr){
   if (!Array.isArray(arr) || !arr.length) return;
   var times = arr[0].hourly.time, nLat = 13, nLon = 17, grid = { times:times, hours:[] };
   for (var t = 0; t < times.length; t++) {
-    var u = [], v = [], c = [], sp = [];
-    for (var i = 0; i < nLat; i++) { u.push([]); v.push([]); c.push([]); sp.push([]); }
+    var u = [], v = [], c = [], sp = [], pr = [];
+    for (var i = 0; i < nLat; i++) { u.push([]); v.push([]); c.push([]); sp.push([]); pr.push([]); }
     for (var k = 0; k < arr.length; k++) {
       var i2 = Math.floor(k / nLon), j2 = k % nLon, h = arr[k].hourly;
       var spd = h.wind_speed_10m[t] || 0, dir = (h.wind_direction_10m[t] || 0) * Math.PI / 180;
       // 風向係「由邊度吹嚟」，粒子要向相反方向走
       u[i2][j2] = -spd * Math.sin(dir); v[i2][j2] = -spd * Math.cos(dir);
       sp[i2][j2] = spd; c[i2][j2] = h.cloud_cover[t] || 0;
+      pr[i2][j2] = (h.precipitation && h.precipitation[t]) || 0;
     }
-    grid.hours.push({ u:u, v:v, c:c, sp:sp });
+    grid.hours.push({ u:u, v:v, c:c, sp:sp, p:pr });
   }
   wx.grid = grid;
   var now = hkNow(), key = now.getFullYear() + '-' + pad(now.getMonth()+1) + '-' + pad(now.getDate()) +
@@ -1338,18 +1347,27 @@ function wxBuildGrid(arr){
   wx.hourStart = idx >= 0 ? idx : 0;
   wx.hourIdx = 0;
 }
-function wxSample(lat, lon, field){
+function wxSample(lat, lon, field, hourOffset){
   // 格點 lat 16..28, lon 106..122，雙線性插值；出界 clamp
   var g = wx.grid; if (!g) return 0;
-  var t = Math.min(g.hours.length - 1, wx.hourStart + wx.hourIdx);
+  var t = Math.min(g.hours.length - 1, wx.hourStart + (hourOffset == null ? wx.hourIdx : hourOffset));
   var fy = Math.min(11.999, Math.max(0, lat - 16)), fx = Math.min(15.999, Math.max(0, lon - 106));
   var iy = Math.floor(fy), ix = Math.floor(fx), dy = fy - iy, dx = fx - ix;
   var a = g.hours[t][field];
   return a[iy][ix]*(1-dx)*(1-dy) + a[iy][ix+1]*dx*(1-dy) +
          a[iy+1][ix]*(1-dx)*dy + a[iy+1][ix+1]*dx*dy;
 }
+/* 雨時間軸：[0, frames) 係雷達（過去），之後 48 格係 Open-Meteo 預報（未來 1–48 小時） */
+function wxRainFcCount(){
+  if (!wx.grid) return 0;
+  return Math.max(0, Math.min(48, wx.grid.hours.length - 1 - wx.hourStart));
+}
+function wxRainTotal(){ return wx.frames.length + wxRainFcCount(); }
+function wxRainIsFc(){ return wx.layer === 'rain' && wx.frameIdx >= wx.frames.length; }
+function wxRainFcOffset(){ return wx.frameIdx - wx.frames.length + 1; }
 function wxSetLayer(layer){
   wx.layer = layer;
+  if (layer === 'rain') wxSchedulePreload(true);
   var btns = $('wxSeg').querySelectorAll('button');
   btns.forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-layer') === layer); });
   wxSyncTimeline(); wxDraw(); wxStartAnim();
@@ -1361,20 +1379,40 @@ function wxSyncTimeline(){
   $('wxLegend').style.background = L.grad;
   $('wxLegendLabels').innerHTML = L.labels.map(function(x){ return '<span>' + x + '</span>'; }).join('');
   var sl = $('wxSlider');
+  var mark = $('wxSegMark');
   if (wx.layer === 'rain') {
-    sl.max = Math.max(0, wx.frames.length - 1); sl.value = wx.frameIdx;
+    var totalR = wxRainTotal();
+    if (wx.frameIdx > totalR - 1) wx.frameIdx = Math.max(0, totalR - 1);
+    sl.max = Math.max(0, totalR - 1); sl.value = wx.frameIdx;
+    if (wx.frames.length && wxRainFcCount()) {
+      var pct = (wx.frames.length / totalR * 100).toFixed(1);
+      mark.innerHTML = '<span class="rd" style="width:' + pct + '%">◀ 雷達 · 過去</span>' +
+        '<span class="fc" style="width:' + (100 - pct) + '%">預報 · 未來 48 小時 ▶</span>';
+      mark.className = 'on';
+    } else { mark.innerHTML = ''; mark.className = ''; }
   } else {
+    mark.innerHTML = ''; mark.className = '';
     var total = wx.grid ? Math.min(48, wx.grid.hours.length - wx.hourStart) : 0;
     sl.max = Math.max(0, total - 1); sl.value = wx.hourIdx;
   }
 }
 function wxTimeLabel(){
   if (wx.layer === 'rain') {
+    if (wxRainIsFc()) {
+      if (!wx.grid) return '預報載入中…';
+      var ft = wx.grid.times[wx.hourStart + wxRainFcOffset()] || '';
+      var fd = new Date(ft.replace('T', ' ') + ':00');
+      var today = hkNow(); today.setHours(0,0,0,0);
+      var fday = new Date(fd); fday.setHours(0,0,0,0);
+      var diff = Math.round((fday - today) / 86400000);
+      var dl = diff <= 0 ? '今日' : diff === 1 ? '明日' : '週' + '日一二三四五六'[fd.getDay()];
+      return '預報 ' + dl + ' ' + pad(fd.getHours()) + ':00';
+    }
     var f = wx.frames[wx.frameIdx];
     if (!f) return '雷達載入中…';
     var d = new Date(f.time * 1000);
     var hk = new Date(d.toLocaleString('en-US', { timeZone:'Asia/Hong_Kong' }));
-    return (f.nowcast ? '預測 ' : '') + pad(hk.getHours()) + ':' + pad(hk.getMinutes());
+    return '雷達 ' + pad(hk.getHours()) + ':' + pad(hk.getMinutes());
   }
   if (!wx.grid) return '預報載入中…';
   var t = wx.grid.times[wx.hourStart + wx.hourIdx] || '';
@@ -1384,7 +1422,11 @@ function wxTimeLabel(){
   return day + ' ' + pad(d2.getHours()) + ':00';
 }
 function wxReadout(){
-  if (wx.layer === 'rain') return '香港';
+  if (wx.layer === 'rain') {
+    if (!wxRainIsFc()) return '香港 · 雷達實況';
+    var mm = wxSample(22.32, 114.17, 'p', wxRainFcOffset());
+    return mm < 0.05 ? '香港預報 無雨' : '香港預報 ' + mm.toFixed(1) + ' mm/h';
+  }
   if (!wx.grid) return '';
   if (wx.layer === 'wind') {
     var spd = wxSample(22.32, 114.17, 'sp');
@@ -1398,17 +1440,21 @@ function wxReadout(){
 function wxTogglePlay(){
   wx.playing = !wx.playing;
   $('wxPlay').textContent = wx.playing ? '⏸' : '▶';
-  clearInterval(wx.playTimer);
-  if (wx.playing) {
-    wx.playTimer = setInterval(function(){
-      var sl = $('wxSlider'), max = parseInt(sl.max, 10) || 0;
-      var v = (parseInt(sl.value, 10) || 0) + 1;
-      if (v > max) v = 0;
-      sl.value = v;
-      if (wx.layer === 'rain') wx.frameIdx = v; else wx.hourIdx = v;
-      wxDraw();
-    }, wx.layer === 'rain' ? 650 : 850);
-  }
+  clearTimeout(wx.playTimer);
+  if (!wx.playing) return;
+  var step = function(){
+    if (!wx.playing) return;
+    var sl = $('wxSlider'), max = parseInt(sl.max, 10) || 0;
+    var v = (parseInt(sl.value, 10) || 0) + 1;
+    if (v > max) v = 0;
+    sl.value = v;
+    if (wx.layer === 'rain') wx.frameIdx = v; else wx.hourIdx = v;
+    wxDraw();
+    // 雷達格慢啲睇清移動，預報格快啲掃 48 小時
+    var delay = wx.layer !== 'rain' ? 850 : (wxRainIsFc() ? 450 : 650);
+    wx.playTimer = setTimeout(step, delay);
+  };
+  wx.playTimer = setTimeout(step, 350);
 }
 function wxReset(){ wx.lat = 22.6; wx.lon = 114.4; wx.zoom = 5.7; wxDraw(); }
 function wxZoomBy(d){ wx.zoom = Math.min(10, Math.max(4, wx.zoom + d)); wxDraw(); }
@@ -1434,37 +1480,145 @@ function wxUnproject(x, y, w, h){
   var lat = 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
   return [lat, lon];
 }
-function wxDrawTiles(container, cache, urlFn){
+function wxTileRange(){
   var box = $('wxmap'), w = box.clientWidth, h = box.clientHeight;
-  var tz = Math.round(wx.zoom), scale = Math.pow(2, wx.zoom - tz), ts = 256 * scale;
+  var tz = Math.round(wx.zoom), scale = Math.pow(2, wx.zoom - tz);
   var size = 256 * Math.pow(2, tz);
-  var s = Math.sin(wx.lat * Math.PI / 180);
+  var sn = Math.sin(wx.lat * Math.PI / 180);
   var cx = (wx.lon + 180) / 360 * size;
-  var cy = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * size;
-  var x0 = Math.floor((cx - w / 2 / scale) / 256), x1 = Math.floor((cx + w / 2 / scale) / 256);
-  var y0 = Math.floor((cy - h / 2 / scale) / 256), y1 = Math.floor((cy + h / 2 / scale) / 256);
-  var maxT = Math.pow(2, tz), seen = {};
-  for (var ty = y0; ty <= y1; ty++) {
-    if (ty < 0 || ty >= maxT) continue;
-    for (var tx = x0; tx <= x1; tx++) {
-      var wx2 = ((tx % maxT) + maxT) % maxT;
-      var key = tz + '/' + wx2 + '/' + ty;
+  var cy = (0.5 - Math.log((1 + sn) / (1 - sn)) / (4 * Math.PI)) * size;
+  return { w:w, h:h, tz:tz, scale:scale, ts:256 * scale, cx:cx, cy:cy,
+    x0:Math.floor((cx - w / 2 / scale) / 256), x1:Math.floor((cx + w / 2 / scale) / 256),
+    y0:Math.floor((cy - h / 2 / scale) / 256), y1:Math.floor((cy + h / 2 / scale) / 256),
+    maxT:Math.pow(2, tz) };
+}
+function wxDrawTiles(container, cache, urlFn){
+  var r = wxTileRange(), seen = {};
+  for (var ty = r.y0; ty <= r.y1; ty++) {
+    if (ty < 0 || ty >= r.maxT) continue;
+    for (var tx = r.x0; tx <= r.x1; tx++) {
+      var wx2 = ((tx % r.maxT) + r.maxT) % r.maxT;
+      var key = r.tz + '/' + wx2 + '/' + ty;
       seen[key] = true;
       var img = cache[key];
       if (!img) {
         img = document.createElement('img');
         img.alt = ''; img.draggable = false;
-        img.src = urlFn(tz, wx2, ty);
+        img.src = urlFn(r.tz, wx2, ty);
         cache[key] = img; container.appendChild(img);
       }
-      img.style.width = img.style.height = (ts + 1) + 'px';
-      img.style.left = ((tx * 256 - cx) * scale + w / 2) + 'px';
-      img.style.top = ((ty * 256 - cy) * scale + h / 2) + 'px';
+      img.style.width = img.style.height = (r.ts + 1) + 'px';
+      img.style.left = ((tx * 256 - r.cx) * r.scale + r.w / 2) + 'px';
+      img.style.top = ((ty * 256 - r.cy) * r.scale + r.h / 2) + 'px';
     }
   }
   Object.keys(cache).forEach(function(k){
     if (!seen[k]) { cache[k].remove(); delete cache[k]; }
   });
+}
+/* ===== 雨圖層防閃：預載全部 frame + 雙層 crossfade，唔清走舊圖先換 ===== */
+function wxRainUrl(path, z, x, y){
+  return wx.host + path + '/256/' + z + '/' + x + '/' + y + '/2/1_1.png';
+}
+function wxRainFrontEl(){ return $(wx.rainFrontIsB ? 'wxRainB' : 'wxRain'); }
+function wxRainBackEl(){ return $(wx.rainFrontIsB ? 'wxRain' : 'wxRainB'); }
+function wxPreloadImg(url){
+  var im = wx.rainImgCache[url];
+  if (im) return im;
+  im = new Image(); im.src = url;
+  wx.rainImgCache[url] = im;
+  var keys = Object.keys(wx.rainImgCache);
+  if (keys.length > 900) for (var i = 0; i < 300; i++) delete wx.rainImgCache[keys[i]];
+  return im;
+}
+function wxPreloadRain(){
+  if (!wx.frames.length || !$('wxmap').clientWidth) return;
+  var r = wxTileRange();
+  wx.frames.forEach(function(f){
+    for (var ty = r.y0; ty <= r.y1; ty++) {
+      if (ty < 0 || ty >= r.maxT) continue;
+      for (var tx = r.x0; tx <= r.x1; tx++) {
+        var wx2 = ((tx % r.maxT) + r.maxT) % r.maxT;
+        wxPreloadImg(wxRainUrl(f.path, r.tz, wx2, ty));
+      }
+    }
+  });
+}
+function wxShowRainFrame(path){
+  var front = wxRainFrontEl();
+  if (wx.rainShownPath === path) {
+    // 同一 frame（拖動／縮放／由預報段返嚟）：直接定位淡入，唔換圖
+    wx.rainPendingPath = null; wx.rainToken++;
+    wxDrawTiles(front, wx.rainTiles, function(z, x, y){ return wxRainUrl(path, z, x, y); });
+    front.style.opacity = '.78';
+    wxRainBackEl().style.opacity = '0';
+    return;
+  }
+  // 拖動期間舊 frame 繼續跟住郁，新 frame 喺背後載入好先 crossfade
+  if (wx.rainShownPath) {
+    var shown = wx.rainShownPath;
+    wxDrawTiles(front, wx.rainTiles, function(z, x, y){ return wxRainUrl(shown, z, x, y); });
+    front.style.opacity = '.78';
+  }
+  if (wx.rainPendingPath === path) return;
+  wx.rainPendingPath = path;
+  var token = ++wx.rainToken;
+  var r = wxTileRange(), urls = [];
+  for (var ty = r.y0; ty <= r.y1; ty++) {
+    if (ty < 0 || ty >= r.maxT) continue;
+    for (var tx = r.x0; tx <= r.x1; tx++) {
+      var wx2 = ((tx % r.maxT) + r.maxT) % r.maxT;
+      urls.push(wxRainUrl(path, r.tz, wx2, ty));
+    }
+  }
+  var waits = urls.map(function(u){
+    var im = wxPreloadImg(u);
+    if (im.complete) return Promise.resolve();
+    return new Promise(function(res){ im.onload = im.onerror = function(){ res(); }; });
+  });
+  var timeout = new Promise(function(res){ setTimeout(res, 1500); });
+  Promise.race([Promise.all(waits), timeout]).then(function(){
+    if (token !== wx.rainToken || wx.layer !== 'rain' || wxRainIsFc()) return;
+    if (!wx.frames[wx.frameIdx] || wx.frames[wx.frameIdx].path !== path) return;
+    var back = wxRainBackEl(), oldFront = wxRainFrontEl();
+    Object.keys(wx.rainTilesB).forEach(function(k){ wx.rainTilesB[k].remove(); });
+    wx.rainTilesB = {};
+    wxDrawTiles(back, wx.rainTilesB, function(z, x, y){ return wxRainUrl(path, z, x, y); });
+    back.style.opacity = '0';
+    void back.offsetHeight; // 令 transition 生效
+    back.style.opacity = '.78';
+    oldFront.style.opacity = '0';
+    wx.rainFrontIsB = !wx.rainFrontIsB;
+    var tmp = wx.rainTiles; wx.rainTiles = wx.rainTilesB; wx.rainTilesB = tmp;
+    wx.rainShownPath = path; wx.rainPendingPath = null;
+    setTimeout(function(){
+      if (wx.rainShownPath === path) {
+        Object.keys(wx.rainTilesB).forEach(function(k){ wx.rainTilesB[k].remove(); });
+        wx.rainTilesB = {};
+      }
+    }, 320);
+    wxDrawOverlay(); // 雷達已蓋上，清走底下預報色塊
+  });
+}
+function wxFadeOutRain(){
+  wx.rainPendingPath = null; wx.rainToken++;
+  $('wxRain').style.opacity = '0';
+  $('wxRainB').style.opacity = '0';
+}
+function wxViewKey(){
+  var box = $('wxmap');
+  return [wx.lat.toFixed(4), wx.lon.toFixed(4), wx.zoom.toFixed(3),
+    box.clientWidth, box.clientHeight].join('|');
+}
+function wxSchedulePreload(force){
+  if (wx.layer !== 'rain' || ui.page !== 2) return;
+  var vk = wxViewKey();
+  if (!force && wx._preloadViewKey === vk) return;
+  wx._preloadViewKey = vk;
+  clearTimeout(wx._preloadTimer);
+  wx._preloadTimer = setTimeout(function(){
+    wxPreloadRain(); wxPreloadFcHeat();
+  }, force ? 60 : 700);
 }
 function wxDraw(){
   if (!wx.inited) return;
@@ -1476,25 +1630,20 @@ function wxDraw(){
   wxDrawTiles($('wxLabels'), wx.labelTiles, function(z, x, y){
     return 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/' + z + '/' + y + '/' + x;
   });
-  var rainEl = $('wxRain');
-  if (wx.layer === 'rain' && wx.frames[wx.frameIdx]) {
-    rainEl.style.display = 'block';
-    var path = wx.frames[wx.frameIdx].path, host = wx.host;
-    // 換 frame 要換圖：清走舊 tile 再畫
-    if (wx._rainPath !== path) {
-      wx._rainPath = path;
-      Object.keys(wx.rainTiles).forEach(function(k){ wx.rainTiles[k].remove(); });
-      wx.rainTiles = {};
-    }
-    wxDrawTiles(rainEl, wx.rainTiles, function(z, x, y){
-      return host + path + '/256/' + z + '/' + x + '/' + y + '/2/1_1.png';
-    });
-  } else rainEl.style.display = 'none';
+  if (wx.layer === 'rain' && !wxRainIsFc() && wx.frames[wx.frameIdx]) {
+    wxShowRainFrame(wx.frames[wx.frameIdx].path);
+  } else wxFadeOutRain();
+  wxSchedulePreload(false);
   var hk = wxProject(22.32, 114.17, w, h);
   var hkEl = $('wxHk');
   hkEl.style.left = hk[0] + 'px'; hkEl.style.top = hk[1] + 'px';
   $('wxTime').textContent = wxTimeLabel();
   $('wxRead').textContent = wxReadout();
+  var markSpans = $('wxSegMark').querySelectorAll('span');
+  if (markSpans.length === 2) {
+    markSpans[0].classList.toggle('act', !wxRainIsFc());
+    markSpans[1].classList.toggle('act', wxRainIsFc());
+  }
   wxDrawOverlay();
 }
 function wxColorWind(spd){
@@ -1507,52 +1656,137 @@ function wxColorWind(spd){
   }
   return stops[stops.length-1][1];
 }
-function wxDrawOverlay(){
-  var box = $('wxmap'), canvas = $('wxCanvas');
-  var w = box.clientWidth, h = box.clientHeight;
-  var dpr = Math.min(2, window.devicePixelRatio || 1);
-  if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
-    canvas.width = w * dpr; canvas.height = h * dpr;
-    canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+function wxColorRain(mm){
+  // mm/h 色階，同圖例 0/1/2.5/7/15 對齊
+  var stops = [[0,[125,211,252],0],[0.1,[125,211,252],90],[1,[56,189,248],150],
+               [2.5,[34,197,94],170],[7,[234,179,8],185],[15,[239,68,68],200],[30,[217,70,239],215]];
+  if (mm <= 0) return [0,0,0,0];
+  for (var i = 1; i < stops.length; i++) {
+    if (mm <= stops[i][0]) {
+      var a = stops[i-1], b = stops[i], f = (mm - a[0]) / (b[0] - a[0]);
+      return [0,1,2].map(function(k){ return Math.round(a[1][k] + (b[1][k] - a[1][k]) * f); })
+        .concat([Math.round(a[2] + (b[2] - a[2]) * f)]);
+    }
   }
-  var ctx = canvas.getContext('2d');
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, w, h);
-  if (wx.layer === 'rain' || !wx.grid) return;
-  var heatKey = [wx.layer, wx.hourIdx, wx.lat.toFixed(4), wx.lon.toFixed(4), wx.zoom.toFixed(3), w, h].join('|');
-  if (wx._heatKey === heatKey && wx._heat) {
-    ctx.drawImage(wx._heat, 0, 0);
-    if (wx.layer === 'wind') wxDrawParticles(ctx, w, h);
-    return;
-  }
-  wx._heatKey = heatKey;
-  // 低解像熱圖再放大模糊，似 Windy 色塊
+  return stops[stops.length-1][1].concat([stops[stops.length-1][2]]);
+}
+function wxBuildHeat(w, h, layer, offset, scale){
+  // 低解像格點色塊再放大模糊，似 Windy；scale<1 俾預報快取慳記憶體
   var step = 16, ow = Math.ceil(w / step), oh = Math.ceil(h / step);
-  var off = wx._off || (wx._off = document.createElement('canvas'));
+  var off = document.createElement('canvas');
   off.width = ow; off.height = oh;
   var octx = off.getContext('2d');
   var img = octx.createImageData(ow, oh);
   for (var j = 0; j < oh; j++) for (var i = 0; i < ow; i++) {
     var ll = wxUnproject(i * step + step / 2, j * step + step / 2, w, h);
     var idx = (j * ow + i) * 4;
-    if (wx.layer === 'wind') {
-      var spd = wxSample(ll[0], ll[1], 'sp'), col = wxColorWind(spd);
+    if (layer === 'rain') {
+      var rc = wxColorRain(wxSample(ll[0], ll[1], 'p', offset));
+      img.data[idx] = rc[0]; img.data[idx+1] = rc[1]; img.data[idx+2] = rc[2];
+      img.data[idx+3] = rc[3];
+    } else if (layer === 'wind') {
+      var spd = wxSample(ll[0], ll[1], 'sp', offset), col = wxColorWind(spd);
       img.data[idx] = col[0]; img.data[idx+1] = col[1]; img.data[idx+2] = col[2];
       img.data[idx+3] = 150;
     } else {
-      var c = wxSample(ll[0], ll[1], 'c');
+      var c = wxSample(ll[0], ll[1], 'c', offset);
       img.data[idx] = 235; img.data[idx+1] = 240; img.data[idx+2] = 248;
       img.data[idx+3] = Math.round(Math.pow(c / 100, 1.4) * 215);
     }
   }
   octx.putImageData(img, 0, 0);
-  var heat = wx._heat || (wx._heat = document.createElement('canvas'));
-  heat.width = w; heat.height = h;
+  var heat = document.createElement('canvas');
+  heat.width = Math.max(1, Math.round(w * scale));
+  heat.height = Math.max(1, Math.round(h * scale));
   var hctx = heat.getContext('2d');
   hctx.imageSmoothingEnabled = true;
-  try { hctx.filter = 'blur(10px)'; } catch (e) {}
-  hctx.drawImage(off, -12, -12, w + 24, h + 24);
-  ctx.drawImage(heat, 0, 0);
+  try { hctx.filter = 'blur(' + (10 * scale) + 'px)'; } catch (e) {}
+  hctx.drawImage(off, -12 * scale, -12 * scale, (w + 24) * scale, (h + 24) * scale);
+  return heat;
+}
+function wxFcHeat(w, h, offset){
+  var vk = wxViewKey();
+  if (wx._fcHeatViewKey !== vk) { wx._fcHeatViewKey = vk; wx._fcHeatCache = {}; }
+  if (!wx._fcHeatCache[offset]) wx._fcHeatCache[offset] = wxBuildHeat(w, h, 'rain', offset, 0.5);
+  return wx._fcHeatCache[offset];
+}
+function wxPreloadFcHeat(){
+  // 背景逐格預計 48 小時預報色塊，播放時直接 crossfade，唔使即場計
+  if (!wx.grid || wx.layer !== 'rain') return;
+  var box = $('wxmap'), w = box.clientWidth, h = box.clientHeight;
+  if (!w) return;
+  var vk = wxViewKey(), token = (wx._fcPreloadToken = (wx._fcPreloadToken || 0) + 1);
+  var total = wxRainFcCount(), next = 1;
+  var chunk = function(){
+    if (token !== wx._fcPreloadToken || wxViewKey() !== vk || ui.page !== 2) return;
+    var t0 = Date.now();
+    while (next <= total && Date.now() - t0 < 24) { wxFcHeat(w, h, next); next++; }
+    if (next <= total) setTimeout(chunk, 30);
+  };
+  setTimeout(chunk, 30);
+}
+function wxDrawOverlay(){
+  var box = $('wxmap'), canvas = $('wxCanvas');
+  var w = box.clientWidth, h = box.clientHeight;
+  if (!w) return;
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+    wx._fcShownHeat = null; wx._fcShownViewKey = null;
+  }
+  var ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (wx.layer === 'rain' && !wxRainIsFc()) {
+    // 雷達段：等新 frame crossfade 蓋好先清預報色塊，唔好中途空白
+    var cur = wx.frames[wx.frameIdx];
+    if (cur && wx.rainShownPath === cur.path) {
+      cancelAnimationFrame(wx._fcFadeRaf || 0);
+      ctx.clearRect(0, 0, w, h);
+      wx._fcShownHeat = null; wx._fcShownOffset = null;
+    }
+    return;
+  }
+  if (!wx.grid) { ctx.clearRect(0, 0, w, h); return; }
+  if (wx.layer === 'rain') {
+    // 預報段：舊色塊留底，新色塊淡入，永遠唔清走先畫
+    var offset = wxRainFcOffset(), vk = wxViewKey();
+    var heat = wxFcHeat(w, h, offset);
+    if (wx._fcShownHeat === heat && wx._fcShownViewKey === vk) return;
+    var sameView = wx._fcShownViewKey === vk && wx._fcShownHeat;
+    wx._fcShownHeat = heat; wx._fcShownOffset = offset; wx._fcShownViewKey = vk;
+    cancelAnimationFrame(wx._fcFadeRaf || 0);
+    if (!sameView) {
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(heat, 0, 0, w, h);
+      return;
+    }
+    var from = document.createElement('canvas');
+    from.width = Math.max(1, Math.round(w / 2)); from.height = Math.max(1, Math.round(h / 2));
+    from.getContext('2d').drawImage(canvas, 0, 0, from.width, from.height);
+    var t0 = performance.now(), dur = 280;
+    var fade = function(now){
+      var f = Math.min(1, (now - t0) / dur);
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(from, 0, 0, w, h);
+      ctx.globalAlpha = f;
+      ctx.drawImage(heat, 0, 0, w, h);
+      ctx.globalAlpha = 1;
+      if (f < 1 && wx.layer === 'rain' && wxRainIsFc() && wx._fcShownHeat === heat)
+        wx._fcFadeRaf = requestAnimationFrame(fade);
+    };
+    wx._fcFadeRaf = requestAnimationFrame(fade);
+    return;
+  }
+  cancelAnimationFrame(wx._fcFadeRaf || 0);
+  wx._fcShownHeat = null; wx._fcShownViewKey = null;
+  var heatKey = [wx.layer, wx.hourIdx, wxViewKey()].join('|');
+  if (wx._heatKey !== heatKey || !wx._heat) {
+    wx._heatKey = heatKey;
+    wx._heat = wxBuildHeat(w, h, wx.layer, wx.hourIdx, 1);
+  }
+  ctx.clearRect(0, 0, w, h);
+  ctx.drawImage(wx._heat, 0, 0, w, h);
   if (wx.layer === 'wind') wxDrawParticles(ctx, w, h);
 }
 function wxDrawParticles(ctx, w, h){
