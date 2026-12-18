@@ -1663,10 +1663,10 @@ function wxColorWind(spd){
   return stops[stops.length-1][1];
 }
 function wxColorRain(mm){
-  // mm/h 色階，同圖例 0/1/2.5/7/15 對齊
-  var stops = [[0,[125,211,252],0],[0.1,[125,211,252],90],[1,[56,189,248],150],
-               [2.5,[34,197,94],170],[7,[234,179,8],185],[15,[239,68,68],200],[30,[217,70,239],215]];
-  if (mm <= 0) return [0,0,0,0];
+  // mm/h 色階：<0.25 當無雨全透明，微雨先淡淡上色，唔好成片藍
+  var stops = [[0.25,[125,211,252],0],[0.5,[125,211,252],55],[1,[56,189,248],110],
+               [2.5,[34,197,94],160],[7,[234,179,8],185],[15,[239,68,68],200],[30,[217,70,239],215]];
+  if (mm < 0.25) return [0,0,0,0];
   for (var i = 1; i < stops.length; i++) {
     if (mm <= stops[i][0]) {
       var a = stops[i-1], b = stops[i], f = (mm - a[0]) / (b[0] - a[0]);
@@ -1720,7 +1720,7 @@ function wxBuildHeat(w, h, layer, offset, scale){
   heat.height = Math.max(1, Math.round(h * scale));
   var hctx = heat.getContext('2d');
   hctx.imageSmoothingEnabled = true;
-  try { hctx.filter = 'blur(' + ((layer === 'cloud' ? 6 : 10) * scale) + 'px)'; } catch (e) {}
+  try { hctx.filter = 'blur(' + ((layer === 'wind' ? 10 : 6) * scale) + 'px)'; } catch (e) {}
   hctx.drawImage(off, -12 * scale, -12 * scale, (w + 24) * scale, (h + 24) * scale);
   return heat;
 }
