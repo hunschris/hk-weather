@@ -1091,10 +1091,14 @@ function render(){
 }
 function renderDots(){
   var tcAlert = !!(state.warnsum && isOn(state.warnsum.WTCSGNL));
-  var h = '<button aria-label="香港天氣" class="' + (ui.page===0?'on':'') + '" onclick="goPage(0)">' + icon('cloud-sun',14,2) + '</button>';
+  var hkCond = condOf(state.rhr && state.rhr.icon && state.rhr.icon[0]);
+  var h = '<button aria-label="香港天氣 · ' + esc(hkCond[1]) + '" class="' + (ui.page===0?'on':'') + '" onclick="goPage(0)">' + icon(hkCond[0],14,2) + '</button>';
   cities.forEach(function(c, i){
     var n = i + 1;
-    h += '<button aria-label="' + esc(c.name) + '" class="' + (ui.page===n?'on':'') + '" onclick="goPage(' + n + ')"><span class="dot' + (ui.page===n?' on':'') + '"></span></button>';
+    var cd = cityData[c.id];
+    var cur = cd && cd.data && cd.data.current;
+    var cc = cur ? wmoCond(cur.weather_code, cur.is_day) : ['cloud-sun',''];
+    h += '<button aria-label="' + esc(c.name + (cc[1] ? ' · ' + cc[1] : '')) + '" class="' + (ui.page===n?'on':'') + '" onclick="goPage(' + n + ')">' + icon(cc[0],14,2) + '</button>';
   });
   h += '<button aria-label="熱帶氣旋路徑" class="' + (ui.page===tcPageIdx()?'on':'') + (tcAlert?' tc-alert':'') + '" onclick="goPage(' + tcPageIdx() + ')">' + icon('tornado',14,2) + '</button>' +
     '<button aria-label="天氣地圖" class="' + (ui.page===mapPageIdx()?'on':'') + '" onclick="goPage(' + mapPageIdx() + ')">' + icon('map',14,2) + '</button>';
@@ -1990,7 +1994,7 @@ function fetchCity(c, manual){
   return fetch(url).then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(function(d){
       cityData[c.id] = { status:'ok', data:d, at:Date.now() };
-      renderCityCols(); applySky();
+      renderCityCols(); renderDots(); applySky();
     })
     .catch(function(){
       cityData[c.id] = { status:'error', data: cur && cur.data, at: cur && cur.at };
