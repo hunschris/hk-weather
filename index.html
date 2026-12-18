@@ -253,6 +253,7 @@ a{color:#fff}
 #wxmap .tiles img{position:absolute;width:256px;height:256px;pointer-events:none}
 #wxRain,#wxRainB{opacity:0;transition:opacity .28s ease;pointer-events:none}
 #wxCanvas{position:absolute;inset:0;pointer-events:none}
+#wxLabels img{filter:brightness(1.25) drop-shadow(0 0 2px rgba(0,0,0,.95)) drop-shadow(0 1px 2px rgba(0,0,0,.8))}
 .wx-top{position:absolute;top:0;left:0;right:0;z-index:6;padding:calc(env(safe-area-inset-top) + 14px) 14px 0;pointer-events:none}
 .wx-title{font-size:26px;font-weight:600;text-shadow:0 1px 8px rgba(0,0,0,.7)}
 .wx-sub{font-size:13px;color:rgba(255,255,255,.85);margin-top:2px;text-shadow:0 1px 6px rgba(0,0,0,.7)}
@@ -1269,8 +1270,8 @@ var WX_LEGENDS = {
          labels:['0','1','2.5','7','15+ mm/h'], sub:'雨：雷達過去 2 小時 → 預報未來 48 小時', attr:'Esri, HERE, Garmin, © OpenStreetMap contributors · 雷達 RainViewer · 預報 Open-Meteo' },
   wind:{ grad:'linear-gradient(90deg,#1e40af,#0ea5e9,#22c55e,#eab308,#f97316,#ef4444)',
          labels:['0','15','30','45','60+ km/h'], sub:'風速預報 · 未來 48 小時', attr:'Esri, HERE, Garmin, © OpenStreetMap contributors · 風 Open-Meteo' },
-  cloud:{ grad:'linear-gradient(90deg,rgba(255,255,255,.05),rgba(255,255,255,.45),#fff)',
-         labels:['晴朗','多雲','密雲'], sub:'雲量預報 · 未來 48 小時', attr:'Esri, HERE, Garmin, © OpenStreetMap contributors · 雲 Open-Meteo' }
+  cloud:{ grad:'linear-gradient(90deg,rgba(100,130,170,0),rgba(110,140,180,.35),rgba(140,165,200,.55),rgba(185,205,230,.72),rgba(240,246,252,.88))',
+         labels:['0%','25%','50%','75%','100%'], sub:'雲量預報 · 未來 48 小時', attr:'Esri, HERE, Garmin, © OpenStreetMap contributors · 雲 Open-Meteo' }
 };
 function wxOnPage(n){
   if (n === 2) { wxInit(); wxStartAnim(); }
@@ -1670,6 +1671,20 @@ function wxColorRain(mm){
   }
   return stops[stops.length-1][1].concat([stops[stops.length-1][2]]);
 }
+function wxColorCloud(c){
+  // 雲量%：低雲近乎透明，中雲藍灰，高雲先近白；alpha 封頂 140，底圖邊界透得返出嚟
+  var stops = [[0,[100,130,170],0],[20,[105,135,175],18],[40,[110,140,180],52],
+               [60,[140,165,200],85],[80,[185,205,230],112],[100,[240,246,252],140]];
+  if (c <= 0) return [0,0,0,0];
+  for (var i = 1; i < stops.length; i++) {
+    if (c <= stops[i][0]) {
+      var a = stops[i-1], b = stops[i], f = (c - a[0]) / (b[0] - a[0]);
+      return [0,1,2].map(function(k){ return Math.round(a[1][k] + (b[1][k] - a[1][k]) * f); })
+        .concat([Math.round(a[2] + (b[2] - a[2]) * f)]);
+    }
+  }
+  return stops[stops.length-1][1].concat([stops[stops.length-1][2]]);
+}
 function wxBuildHeat(w, h, layer, offset, scale){
   // 低解像格點色塊再放大模糊，似 Windy；scale<1 俾預報快取慳記憶體
   var step = 16, ow = Math.ceil(w / step), oh = Math.ceil(h / step);
@@ -1689,9 +1704,9 @@ function wxBuildHeat(w, h, layer, offset, scale){
       img.data[idx] = col[0]; img.data[idx+1] = col[1]; img.data[idx+2] = col[2];
       img.data[idx+3] = 150;
     } else {
-      var c = wxSample(ll[0], ll[1], 'c', offset);
-      img.data[idx] = 235; img.data[idx+1] = 240; img.data[idx+2] = 248;
-      img.data[idx+3] = Math.round(Math.pow(c / 100, 1.4) * 215);
+      var cc = wxColorCloud(wxSample(ll[0], ll[1], 'c', offset));
+      img.data[idx] = cc[0]; img.data[idx+1] = cc[1]; img.data[idx+2] = cc[2];
+      img.data[idx+3] = cc[3];
     }
   }
   octx.putImageData(img, 0, 0);
@@ -1700,7 +1715,7 @@ function wxBuildHeat(w, h, layer, offset, scale){
   heat.height = Math.max(1, Math.round(h * scale));
   var hctx = heat.getContext('2d');
   hctx.imageSmoothingEnabled = true;
-  try { hctx.filter = 'blur(' + (10 * scale) + 'px)'; } catch (e) {}
+  try { hctx.filter = 'blur(' + ((layer === 'cloud' ? 6 : 10) * scale) + 'px)'; } catch (e) {}
   hctx.drawImage(off, -12 * scale, -12 * scale, (w + 24) * scale, (h + 24) * scale);
   return heat;
 }
