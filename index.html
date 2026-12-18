@@ -2180,6 +2180,106 @@ function renderCitySheetList(){
   }
   $('cityResults').innerHTML = h;
 }
+/* 中文城市名映射：Open-Meteo geocoding 中文索引唔全（大阪/台北/首爾搵唔到、紐約/洛杉磯會錯），
+   先查呢張表用英文名查，再顯示返中文名。格式：中文名: [英文查詢名, 顯示中文名] */
+var CITY_ZH_MAP = {
+  '大阪':['Osaka','大阪'],'大阪市':['Osaka','大阪'],'東京':['Tokyo','東京'],'东京':['Tokyo','東京'],
+  '京都':['Kyoto','京都'],'名古屋':['Nagoya','名古屋'],'福岡':['Fukuoka','福岡'],'福冈':['Fukuoka','福岡'],
+  '札幌':['Sapporo','札幌'],'沖繩':['Naha','沖繩（那霸）'],'冲绳':['Naha','沖繩（那霸）'],'那霸':['Naha','那霸'],
+  '神戶':['Kobe','神戶'],'神户':['Kobe','神戶'],'橫濱':['Yokohama','橫濱'],'横滨':['Yokohama','橫濱'],
+  '奈良':['Nara','奈良'],'廣島':['Hiroshima','廣島'],'广岛':['Hiroshima','廣島'],'仙台':['Sendai','仙台'],
+  '台北':['Taipei','台北'],'臺北':['Taipei','台北'],'台中':['Taichung','台中'],'臺中':['Taichung','台中'],
+  '台南':['Tainan','台南'],'臺南':['Tainan','台南'],'高雄':['Kaohsiung','高雄'],'新竹':['Hsinchu','新竹'],
+  '桃園':['Taoyuan','桃園'],'桃园':['Taoyuan','桃園'],'基隆':['Keelung','基隆'],'嘉義':['Chiayi','嘉義'],
+  '花蓮':['Hualien','花蓮'],'花莲':['Hualien','花蓮'],'台東':['Taitung','台東'],'宜蘭':['Yilan','宜蘭'],
+  '首爾':['Seoul','首爾'],'首尔':['Seoul','首爾'],'漢城':['Seoul','首爾'],'釜山':['Busan','釜山'],
+  '濟州':['Jeju','濟州'],'济州':['Jeju','濟州'],'仁川':['Incheon','仁川'],'大邱':['Daegu','大邱'],
+  '曼谷':['Bangkok','曼谷'],'清邁':['Chiang Mai','清邁'],'清迈':['Chiang Mai','清邁'],'布吉':['Phuket','布吉'],
+  '普吉':['Phuket','布吉'],'芭堤雅':['Pattaya','芭堤雅'],'芭提雅':['Pattaya','芭堤雅'],'華欣':['Hua Hin','華欣'],
+  '新加坡':['Singapore','新加坡'],'吉隆坡':['Kuala Lumpur','吉隆坡'],'檳城':['George Town','檳城'],
+  '槟城':['George Town','檳城'],'新山':['Johor Bahru','新山'],'沙巴':['Kota Kinabalu','沙巴（亞庇）'],
+  '亞庇':['Kota Kinabalu','亞庇'],'馬六甲':['Malacca','馬六甲'],'马六甲':['Malacca','馬六甲'],
+  '胡志明市':['Ho Chi Minh City','胡志明市'],'河內':['Hanoi','河內'],'河内':['Hanoi','河內'],
+  '峴港':['Da Nang','峴港'],'岘港':['Da Nang','峴港'],'芽莊':['Nha Trang','芽莊'],'富國島':['Phu Quoc','富國島'],
+  '馬尼拉':['Manila','馬尼拉'],'马尼拉':['Manila','馬尼拉'],'宿霧':['Cebu','宿霧'],'宿雾':['Cebu','宿霧'],
+  '長灘島':['Boracay','長灘島'],'雅加達':['Jakarta','雅加達'],'雅加达':['Jakarta','雅加達'],
+  '峇里':['Denpasar','峇里（登巴薩）'],'巴厘':['Denpasar','峇里（登巴薩）'],'金邊':['Phnom Penh','金邊'],
+  '金边':['Phnom Penh','金邊'],'暹粒':['Siem Reap','暹粒'],'仰光':['Yangon','仰光'],'萬象':['Vientiane','萬象'],
+  '北京':['Beijing','北京'],'上海':['Shanghai','上海'],'廣州':['Guangzhou','廣州'],'广州':['Guangzhou','廣州'],
+  '深圳':['Shenzhen','深圳'],'珠海':['Zhuhai','珠海'],'澳門':['Macau','澳門'],'澳门':['Macau','澳門'],
+  '香港':['Hong Kong','香港'],'成都':['Chengdu','成都'],'重慶':['Chongqing','重慶'],'重庆':['Chongqing','重慶'],
+  '西安':['Xian','西安'],'杭州':['Hangzhou','杭州'],'南京':['Nanjing','南京'],'武漢':['Wuhan','武漢'],
+  '武汉':['Wuhan','武漢'],'長沙':['Changsha','長沙'],'长沙':['Changsha','長沙'],'廈門':['Xiamen','廈門'],
+  '厦门':['Xiamen','廈門'],'福州':['Fuzhou','福州'],'昆明':['Kunming','昆明'],'哈爾濱':['Harbin','哈爾濱'],
+  '哈尔滨':['Harbin','哈爾濱'],'瀋陽':['Shenyang','瀋陽'],'沈阳':['Shenyang','瀋陽'],'大連':['Dalian','大連'],
+  '大连':['Dalian','大連'],'青島':['Qingdao','青島'],'青岛':['Qingdao','青島'],'天津':['Tianjin','天津'],
+  '蘇州':['Suzhou','蘇州'],'苏州':['Suzhou','蘇州'],'三亞':['Sanya','三亞'],'三亚':['Sanya','三亞'],
+  '海口':['Haikou','海口'],'桂林':['Guilin','桂林'],'拉薩':['Lhasa','拉薩'],'拉萨':['Lhasa','拉薩'],
+  '倫敦':['London','倫敦'],'伦敦':['London','倫敦'],'巴黎':['Paris','巴黎'],'羅馬':['Rome','羅馬'],
+  '罗马':['Rome','羅馬'],'米蘭':['Milan','米蘭'],'米兰':['Milan','米蘭'],'威尼斯':['Venice','威尼斯'],
+  '佛羅倫斯':['Florence','佛羅倫斯'],'巴塞隆拿':['Barcelona','巴塞隆拿'],'巴塞罗那':['Barcelona','巴塞隆拿'],
+  '馬德里':['Madrid','馬德里'],'马德里':['Madrid','馬德里'],'里斯本':['Lisbon','里斯本'],
+  '柏林':['Berlin','柏林'],'慕尼黑':['Munich','慕尼黑'],'法蘭克福':['Frankfurt','法蘭克福'],
+  '阿姆斯特丹':['Amsterdam','阿姆斯特丹'],'布魯塞爾':['Brussels','布魯塞爾'],'維也納':['Vienna','維也納'],
+  '维也纳':['Vienna','維也納'],'布拉格':['Prague','布拉格'],'布達佩斯':['Budapest','布達佩斯'],
+  '蘇黎世':['Zurich','蘇黎世'],'蘇黎世':['Zurich','蘇黎世'],'日內瓦':['Geneva','日內瓦'],
+  '雅典':['Athens','雅典'],'聖托里尼':['Santorini','聖托里尼'],'伊斯坦堡':['Istanbul','伊斯坦堡'],
+  '伊斯坦布爾':['Istanbul','伊斯坦堡'],'莫斯科':['Moscow','莫斯科'],'聖彼得堡':['Saint Petersburg','聖彼得堡'],
+  '斯德哥爾摩':['Stockholm','斯德哥爾摩'],'哥本哈根':['Copenhagen','哥本哈根'],'奧斯陸':['Oslo','奧斯陸'],
+  '赫爾辛基':['Helsinki','赫爾辛基'],'雷克雅未克':['Reykjavik','雷克雅未克'],'都柏林':['Dublin','都柏林'],
+  '愛丁堡':['Edinburgh','愛丁堡'],'曼徹斯特':['Manchester','曼徹斯特'],'劍橋':['Cambridge','劍橋'],
+  '牛津':['Oxford','牛津'],'華沙':['Warsaw','華沙'],'华沙':['Warsaw','華沙'],
+  '紐約':['New York','紐約'],'纽约':['New York','紐約'],'洛杉磯':['Los Angeles','洛杉磯'],
+  '洛杉矶':['Los Angeles','洛杉磯'],'三藩市':['San Francisco','三藩市'],'舊金山':['San Francisco','三藩市'],
+  '旧金山':['San Francisco','三藩市'],'西雅圖':['Seattle','西雅圖'],'西雅图':['Seattle','西雅圖'],
+  '拉斯維加斯':['Las Vegas','拉斯維加斯'],'芝加哥':['Chicago','芝加哥'],'波士頓':['Boston','波士頓'],
+  '波士顿':['Boston','波士頓'],'華盛頓':['Washington','華盛頓'],'华盛顿':['Washington','華盛頓'],
+  '邁阿密':['Miami','邁阿密'],'迈阿密':['Miami','邁阿密'],'奧蘭多':['Orlando','奧蘭多'],
+  '夏威夷':['Honolulu','夏威夷（檀香山）'],'檀香山':['Honolulu','檀香山'],'休士頓':['Houston','休士頓'],
+  '達拉斯':['Dallas','達拉斯'],'丹佛':['Denver','丹佛'],'聖地牙哥':['San Diego','聖地牙哥'],
+  '多倫多':['Toronto','多倫多'],'多伦多':['Toronto','多倫多'],'溫哥華':['Vancouver','溫哥華'],
+  '温哥华':['Vancouver','溫哥華'],'蒙特利爾':['Montreal','蒙特利爾'],'卡加利':['Calgary','卡加利'],
+  '渥太華':['Ottawa','渥太華'],'墨西哥城':['Mexico City','墨西哥城'],'坎昆':['Cancun','坎昆'],
+  '悉尼':['Sydney','悉尼'],'墨爾本':['Melbourne','墨爾本'],'墨尔本':['Melbourne','墨爾本'],
+  '布里斯本':['Brisbane','布里斯本'],'柏斯':['Perth','柏斯'],'珀斯':['Perth','柏斯'],
+  '阿德萊德':['Adelaide','阿德萊德'],'坎培拉':['Canberra','坎培拉'],'黃金海岸':['Gold Coast','黃金海岸'],
+  '奧克蘭':['Auckland','奧克蘭'],'奥克兰':['Auckland','奧克蘭'],'威靈頓':['Wellington','威靈頓'],
+  '基督城':['Christchurch','基督城'],'皇后鎮':['Queenstown','皇后鎮'],'皇后镇':['Queenstown','皇后鎮'],
+  '杜拜':['Dubai','杜拜'],'迪拜':['Dubai','杜拜'],'阿布達比':['Abu Dhabi','阿布達比'],
+  '多哈':['Doha','多哈'],'開羅':['Cairo','開羅'],'开罗':['Cairo','開羅'],
+  '約翰尼斯堡':['Johannesburg','約翰尼斯堡'],'開普敦':['Cape Town','開普敦'],
+  '孟買':['Mumbai','孟買'],'新德里':['New Delhi','新德里'],'德里':['Delhi','德里'],
+  '加德滿都':['Kathmandu','加德滿都'],'科倫坡':['Colombo','科倫坡'],'馬累':['Male','馬累（馬爾代夫）'],
+  '馬爾代夫':['Male','馬爾代夫（馬累）'],'馬爾代夫':['Male','馬爾代夫（馬累）']
+};
+/* 繁轉簡（常用字）：映射表查唔到時，用簡體再試中文索引 */
+var TRAD_TO_SIMP = {'臺':'台','灣':'湾','東':'东','爾':'尔','倫':'伦','紐':'纽','約':'约','磯':'矶','溫':'温','華':'华',
+  '廣':'广','慶':'庆','漢':'汉','門':'门','廈':'厦','瀋':'沈','陽':'阳','連':'连','島':'岛','蘇':'苏','亞':'亚',
+  '薩':'萨','羅':'罗','馬':'马','蘭':'兰','維':'维','納':'纳','爾':'尔','聖':'圣','圖':'图','頓':'顿','邁':'迈',
+  '奧':'奥','達':'达','開':'开','爾':'尔','沖':'冲','繩':'绳','戶':'户','橫':'横','濱':'滨','岡':'冈','邁':'迈',
+  '檳':'槟','峴':'岘','霧':'雾','莊':'庄','國':'国','邊':'边','長':'长','灘':'滩','峇':'巴','萊':'莱','靈':'灵',
+  '鎮':'镇','爾':'尔','達':'达','爾':'尔','爾':'尔'};
+function tradToSimp(q){ return q.split('').map(function(ch){ return TRAD_TO_SIMP[ch] || ch; }).join(''); }
+function cityZhMatches(q){
+  var keys = Object.keys(CITY_ZH_MAP), exact = [], prefix = [], contains = [];
+  keys.forEach(function(k){
+    if (k === q) exact.push(k);
+    else if (k.indexOf(q) === 0) prefix.push(k);
+    else if (k.indexOf(q) > 0 || q.indexOf(k) === 0) contains.push(k);
+  });
+  var seen = {}, out = [];
+  exact.concat(prefix, contains).forEach(function(k){
+    var en = CITY_ZH_MAP[k][0];
+    if (!seen[en]) { seen[en] = 1; out.push(CITY_ZH_MAP[k]); }
+  });
+  return out.slice(0, 6);
+}
+function geocodeFetch(name, lang, count){
+  var url = 'https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(name) +
+    '&count=' + (count || 10) + '&language=' + lang + '&format=json';
+  return fetch(url).then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function(d){ return d.results || []; }).catch(function(){ return null; });
+}
 function citySearchInput(q){
   q = (q || '').trim();
   clearTimeout(citySearchTimer);
@@ -2187,29 +2287,50 @@ function citySearchInput(q){
   $('cityResults').innerHTML = '<div class="city-msg">搜尋中…</div>';
   var seq = ++citySearchSeq;
   citySearchTimer = setTimeout(function(){
-    var lang = /[\u3400-\u9fff]/.test(q) ? 'zh' : 'en';
-    var url = 'https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(q) +
-      '&count=10&language=' + lang + '&format=json';
-    fetch(url).then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function(d){
-        if (seq !== citySearchSeq) return;
-        lastCityResults = d.results || [];
-        if (!lastCityResults.length) {
-          $('cityResults').innerHTML = '<div class="city-msg">搵唔到「' + esc(q) + '」，試吓英文名。</div>';
-          return;
-        }
-        $('cityResults').innerHTML = lastCityResults.map(function(r, i){
-          var added = cities.some(function(c){ return Math.abs(c.lat - r.latitude) < 0.01 && Math.abs(c.lon - r.longitude) < 0.01; });
-          return '<button class="city-result' + (added ? ' added' : '') + '" onclick="addCity(' + i + ')">' +
-            '<span>' + esc(r.name) + '<span class="sub">' +
-            esc([r.admin1, r.country].filter(Boolean).join(' · ')) + '</span></span>' +
-            '<span class="add">' + (added ? '✓' : '+') + '</span></button>';
-        }).join('');
-      })
-      .catch(function(){
-        if (seq !== citySearchSeq) return;
-        $('cityResults').innerHTML = '<div class="city-msg">搜尋失敗，請檢查網絡後再試。</div>';
+    var isZh = /[\u3400-\u9fff]/.test(q);
+    var jobs = [];
+    if (isZh) {
+      /* 1) 映射表：中文名 -> 英文名查（顯示返中文名），解決大阪/台北/首爾搵唔到、紐約/洛杉磯查錯 */
+      cityZhMatches(q).forEach(function(m){
+        jobs.push(geocodeFetch(m[0], 'zh', 5).then(function(res){
+          if (!res || !res.length) return [];
+          var r = Object.assign({}, res[0]); r.name = m[1];
+          return [r];
+        }));
       });
+      /* 2) 原中文索引 + 繁轉簡再試，補映射表以外嘅地方 */
+      jobs.push(geocodeFetch(q, 'zh', 10));
+      var simp = tradToSimp(q);
+      if (simp !== q) jobs.push(geocodeFetch(simp, 'zh', 10));
+    } else {
+      jobs.push(geocodeFetch(q, 'en', 10));
+    }
+    Promise.all(jobs).then(function(groups){
+      if (seq !== citySearchSeq) return;
+      if (groups.every(function(g){ return g === null; })) {
+        $('cityResults').innerHTML = '<div class="city-msg">搜尋失敗，請檢查網絡後再試。</div>';
+        return;
+      }
+      var seen = {}, merged = [];
+      groups.forEach(function(g){
+        (g || []).forEach(function(r){
+          var key = r.latitude.toFixed(2) + ',' + r.longitude.toFixed(2);
+          if (!seen[key]) { seen[key] = 1; merged.push(r); }
+        });
+      });
+      lastCityResults = merged.slice(0, 10);
+      if (!lastCityResults.length) {
+        $('cityResults').innerHTML = '<div class="city-msg">搵唔到「' + esc(q) + '」，試吓英文名。</div>';
+        return;
+      }
+      $('cityResults').innerHTML = lastCityResults.map(function(r, i){
+        var added = cities.some(function(c){ return Math.abs(c.lat - r.latitude) < 0.01 && Math.abs(c.lon - r.longitude) < 0.01; });
+        return '<button class="city-result' + (added ? ' added' : '') + '" onclick="addCity(' + i + ')">' +
+          '<span>' + esc(r.name) + '<span class="sub">' +
+          esc([r.admin1, r.country].filter(Boolean).join(' · ')) + '</span></span>' +
+          '<span class="add">' + (added ? '✓' : '+') + '</span></button>';
+      }).join('');
+    });
   }, 350);
 }
 function addCity(i){
