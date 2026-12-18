@@ -1091,7 +1091,7 @@ function render(){
 }
 function renderDots(){
   var tcAlert = !!(state.warnsum && isOn(state.warnsum.WTCSGNL));
-  var h = '<button aria-label="香港天氣" class="' + (ui.page===0?'on':'') + '" onclick="goPage(0)"><span class="dot' + (ui.page===0?' on':'') + '"></span></button>';
+  var h = '<button aria-label="香港天氣" class="' + (ui.page===0?'on':'') + '" onclick="goPage(0)">' + icon('cloud-sun',14,2) + '</button>';
   cities.forEach(function(c, i){
     var n = i + 1;
     h += '<button aria-label="' + esc(c.name) + '" class="' + (ui.page===n?'on':'') + '" onclick="goPage(' + n + ')"><span class="dot' + (ui.page===n?' on':'') + '"></span></button>';
