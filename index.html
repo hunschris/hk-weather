@@ -286,6 +286,7 @@ a{color:#fff}
   background:rgba(255,255,255,.18);border:.5px solid rgba(255,255,255,.35);color:#fff;
   -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 4px 16px rgba(0,0,0,.18)}
 #addCityBtn:active{background:rgba(255,255,255,.35)}
+#addCityBtn.hide{display:none}
 #citySheet{position:fixed;inset:0;z-index:20;display:none;background:rgba(8,12,20,.55);
   -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 #citySheet.open{display:block}
@@ -1082,6 +1083,7 @@ function render(){
   renderDots();
 }
 function renderDots(){
+  $('addCityBtn').classList.toggle('hide', ui.page >= tcPageIdx());
   var tcAlert = !!(state.warnsum && isOn(state.warnsum.WTCSGNL));
   var h = '<button aria-label="香港天氣" class="' + (ui.page===0?'on':'') + '" onclick="goPage(0)"><span class="dot' + (ui.page===0?' on':'') + '"></span></button>';
   cities.forEach(function(c, i){
