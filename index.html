@@ -248,7 +248,7 @@ a{color:#fff}
 
 /* ===== 天氣地圖頁 ===== */
 .page.map-page{overflow:hidden}
-#wxmap{position:relative;height:100%;background:#1a1d21;touch-action:none;overflow:hidden;user-select:none;-webkit-user-select:none}
+#wxmap{position:relative;height:100%;background:#1a1d21;touch-action:pan-x;overflow:hidden;user-select:none;-webkit-user-select:none}
 #wxmap .tiles{position:absolute;inset:0;overflow:hidden}
 #wxmap .tiles img{position:absolute;width:256px;height:256px;pointer-events:none}
 #wxRain,#wxRainB{opacity:0;transition:opacity .28s ease;pointer-events:none}
@@ -260,8 +260,6 @@ a{color:#fff}
 .wx-seg{display:inline-flex;margin-top:12px;background:rgba(20,24,32,.72);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:3px;pointer-events:auto;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .wx-seg button{padding:7px 22px;border-radius:999px;font-size:15px;color:rgba(255,255,255,.85);min-height:36px}
 .wx-seg button.on{background:#fff;color:#16233a;font-weight:700}
-.wx-zoom{position:absolute;right:14px;top:calc(env(safe-area-inset-top) + 118px);z-index:6;display:flex;flex-direction:column;gap:8px}
-.wx-zoom button{width:44px;height:44px;min-height:44px;border-radius:50%;background:rgba(20,24,32,.72);border:1px solid rgba(255,255,255,.28);font-size:20px;color:#fff;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .wx-bottom{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 52px);z-index:6;background:rgba(16,20,28,.78);border:1px solid rgba(255,255,255,.22);border-radius:18px;padding:10px 14px 8px;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 .wx-time-row{display:flex;align-items:center;gap:10px}
 #wxPlay{width:40px;height:40px;min-height:40px;flex-shrink:0;border-radius:50%;background:#fff;color:#16233a;font-size:16px;font-weight:700}
@@ -303,11 +301,6 @@ a{color:#fff}
         <button data-layer="wind" onclick="wxSetLayer('wind')">💨 風</button>
         <button data-layer="cloud" onclick="wxSetLayer('cloud')">☁️ 雲</button>
       </div>
-    </div>
-    <div class="wx-zoom">
-      <button aria-label="放大" onclick="wxZoomBy(1)">＋</button>
-      <button aria-label="縮小" onclick="wxZoomBy(-1)">−</button>
-      <button aria-label="返香港" onclick="wxReset()" style="font-size:17px">◎</button>
     </div>
     <div id="wxStatus"></div>
     <div class="wx-bottom">
@@ -1280,7 +1273,6 @@ function wxOnPage(n){
 function wxInit(){
   if (wx.inited) { wxDraw(); return; }
   wx.inited = true;
-  wxBindGestures();
   $('wxSlider').addEventListener('input', function(){
     var v = parseInt(this.value, 10) || 0;
     if (wx.layer === 'rain') wx.frameIdx = v; else wx.hourIdx = v;
@@ -1457,8 +1449,20 @@ function wxTogglePlay(){
   };
   wx.playTimer = setTimeout(step, 350);
 }
-function wxReset(){ wx.lat = 22.6; wx.lon = 114.4; wx.zoom = 5.7; wxDraw(); }
-function wxZoomBy(d){ wx.zoom = Math.min(10, Math.max(4, wx.zoom + d)); wxDraw(); }
+/* 固定華南全圖：唔拖動唔縮放，按螢幕大小 fit 範圍 經109.5–119.5／緯16.5–28.5 */
+function wxFitView(w, h){
+  var west = 109.5, east = 119.5, south = 16.5, north = 28.5;
+  function mercY(lat){
+    var sn = Math.sin(lat * Math.PI / 180);
+    return 0.5 - Math.log((1 + sn) / (1 - sn)) / (4 * Math.PI);
+  }
+  var zoomX = Math.log2(w * 360 / ((east - west) * 256));
+  var zoomY = Math.log2(h / (256 * (mercY(south) - mercY(north))));
+  wx.zoom = Math.min(zoomX, zoomY);
+  wx.lon = (west + east) / 2;
+  var n = Math.PI - 2 * Math.PI * (mercY(south) + mercY(north)) / 2;
+  wx.lat = 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+}
 /* 投影：經緯度 <-> 螢幕像素 */
 function wxWorldSize(){ return 256 * Math.pow(2, wx.zoom); }
 function wxProject(lat, lon, w, h){
@@ -1548,14 +1552,14 @@ function wxPreloadRain(){
 function wxShowRainFrame(path){
   var front = wxRainFrontEl();
   if (wx.rainShownPath === path) {
-    // 同一 frame（拖動／縮放／由預報段返嚟）：直接定位淡入，唔換圖
+    // 同一 frame（重畫／由預報段返嚟）：直接定位淡入，唔換圖
     wx.rainPendingPath = null; wx.rainToken++;
     wxDrawTiles(front, wx.rainTiles, function(z, x, y){ return wxRainUrl(path, z, x, y); });
     front.style.opacity = '.78';
     wxRainBackEl().style.opacity = '0';
     return;
   }
-  // 拖動期間舊 frame 繼續跟住郁，新 frame 喺背後載入好先 crossfade
+  // 舊 frame 保持顯示，新 frame 喺背後載入好先 crossfade
   if (wx.rainShownPath) {
     var shown = wx.rainShownPath;
     wxDrawTiles(front, wx.rainTiles, function(z, x, y){ return wxRainUrl(shown, z, x, y); });
@@ -1625,6 +1629,7 @@ function wxDraw(){
   if (!wx.inited) return;
   var box = $('wxmap'); if (!box || !box.clientWidth) return;
   var w = box.clientWidth, h = box.clientHeight;
+  wxFitView(w, h);
   wxDrawTiles($('wxBase'), wx.baseTiles, function(z, x, y){
     return 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/' + z + '/' + y + '/' + x;
   });
@@ -1832,48 +1837,6 @@ function wxStartAnim(){
   wx.raf = requestAnimationFrame(loop);
 }
 function wxStopAnim(){ if (wx.raf) cancelAnimationFrame(wx.raf); wx.raf = 0; }
-function wxBindGestures(){
-  var box = $('wxmap'), pointers = {}, pinch = null, lastTap = 0;
-  box.addEventListener('pointerdown', function(e){
-    if (e.target.closest('button,input,.wx-bottom,.wx-seg')) return;
-    box.setPointerCapture(e.pointerId);
-    pointers[e.pointerId] = { x:e.clientX, y:e.clientY };
-    var ids = Object.keys(pointers);
-    if (ids.length === 2) {
-      var a = pointers[ids[0]], b = pointers[ids[1]];
-      pinch = { d: Math.hypot(a.x-b.x, a.y-b.y), zoom: wx.zoom };
-    }
-    var now = Date.now();
-    if (ids.length === 1 && now - lastTap < 300) { wxZoomBy(1); }
-    lastTap = now;
-  });
-  box.addEventListener('pointermove', function(e){
-    var p = pointers[e.pointerId]; if (!p) return;
-    var ids = Object.keys(pointers);
-    if (ids.length === 2 && pinch) {
-      pointers[e.pointerId] = { x:e.clientX, y:e.clientY };
-      var a = pointers[ids[0]], b = pointers[ids[1]];
-      var d = Math.hypot(a.x-b.x, a.y-b.y);
-      if (d > 0) wx.zoom = Math.min(10, Math.max(4, pinch.zoom + Math.log2(d / pinch.d)));
-      wxDraw(); return;
-    }
-    var dx = e.clientX - p.x, dy = e.clientY - p.y;
-    pointers[e.pointerId] = { x:e.clientX, y:e.clientY };
-    var w = box.clientWidth, h = box.clientHeight;
-    var ll = wxUnproject(w / 2 - dx, h / 2 - dy, w, h);
-    wx.lat = Math.max(-60, Math.min(75, ll[0]));
-    wx.lon = Math.max(-180, Math.min(180, ll[1]));
-    wxDraw();
-  });
-  function end(e){ delete pointers[e.pointerId]; if (Object.keys(pointers).length < 2) pinch = null; }
-  box.addEventListener('pointerup', end);
-  box.addEventListener('pointercancel', end);
-  box.addEventListener('wheel', function(e){
-    e.preventDefault();
-    wx.zoom = Math.min(10, Math.max(4, wx.zoom - Math.sign(e.deltaY) * 0.35));
-    wxDraw();
-  }, { passive:false });
-}
 
 
 /* ===== 初始化 ===== */
