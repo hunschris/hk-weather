@@ -115,6 +115,7 @@ a{color:#fff}
 .cat-hint{margin-top:12px;border-top:1px solid rgba(255,255,255,.15);padding-top:10px;width:100%;display:flex;
   align-items:center;justify-content:space-between;font-size:13px;color:rgba(255,255,255,.65);text-align:left}
 .push-row{margin-top:12px;display:flex;align-items:center;gap:10px}
+.push-row.bottom{justify-content:center;flex-wrap:wrap;text-align:center;margin:18px 8px 6px}
 .push-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;
   background:rgba(255,255,255,.18);border:.5px solid rgba(255,255,255,.35);font-size:13px;font-weight:600;
   -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
@@ -771,7 +772,6 @@ function warnCardHtml(page){
   h += noticeHtml('熱帶氣旋消息', state.rhr && state.rhr.tcmessage);
   h += noticeHtml('特別天氣提示', state.rhr && state.rhr.specialWxTips);
   h += noticeHtml('火災危險警告', state.flw && state.flw.fireDangerWarning);
-  h += pushRowHtml();
   if (!open) {
     h += '<button class="cat-hint" onclick="toggleWarn(' + page + ')"><span>全部警告信號一覽 · 天文台 21 種警告</span>' +
       icon('chevron-down',15,2) + '</button>';
@@ -1029,7 +1029,8 @@ function weatherPageHtml(){
     ? '<div class="hero">' + segHtml() + '</div>' + unlocatedHtml()
     : heroHtml(0);
   return addCityBtnHtml() + top + warnCardHtml(0) + localForecastHtml() + nineDayHtml(0) +
-    nowcastHtml() + hourlyHtml() + tilesHtml() + districtsHtml(0) + outlookHtml() + footerHtml();
+    nowcastHtml() + hourlyHtml() + tilesHtml() + districtsHtml(0) + outlookHtml() + footerHtml() +
+    pushRowHtml('bottom');
 }
 function tcPageHtml(){
   var ws = state.warnsum || {}, sig = isOn(ws.WTCSGNL) ? ws.WTCSGNL : null;
@@ -1294,16 +1295,17 @@ var pushState = { status: 'unknown' }; /* unknown|unsupported|denied|subscribed|
 function pushSupported(){
   return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 }
-function pushRowHtml(){
+function pushRowHtml(extraCls){
+  var cls = 'push-row' + (extraCls ? ' ' + extraCls : '');
   if (pushState.status === 'unsupported')
-    return '<div class="push-row"><span class="push-note">想收警告通知：用 Safari 分享 → 加入主畫面，再由主畫面圖示開啟。</span></div>';
+    return '<div class="' + cls + '"><span class="push-note">想收警告通知：用 Safari 分享 → 加入主畫面，再由主畫面圖示開啟。</span></div>';
   if (pushState.status === 'subscribed')
-    return '<div class="push-row"><span class="push-btn on">' + icon('bell',14,2.2) + '通知已開啟</span>' +
+    return '<div class="' + cls + '"><span class="push-btn on">' + icon('bell',14,2.2) + '通知已開啟</span>' +
       '<span class="push-note">有新警告會推送通知你</span></div>';
   if (pushState.status === 'denied')
-    return '<div class="push-row"><span class="push-note">通知已被拒絕，可喺 iPhone 設定 → 通知重新允許。</span></div>';
+    return '<div class="' + cls + '"><span class="push-note">通知已被拒絕，可喺 iPhone 設定 → 通知重新允許。</span></div>';
   var label = pushState.status === 'busy' ? '開啟緊…' : '開啟警告通知';
-  return '<div class="push-row"><button class="push-btn" onclick="enablePush()">' +
+  return '<div class="' + cls + '"><button class="push-btn" onclick="enablePush()">' +
     icon('bell',14,2.2) + label + '</button>' +
     (pushState.status === 'error' ? '<span class="push-note">開啟失敗，請再試</span>' : '') + '</div>';
 }
