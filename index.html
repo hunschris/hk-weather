@@ -70,7 +70,15 @@ a{color:#fff}
 @media (prefers-reduced-motion:reduce){#sky .layer{animation:none!important}}
 #pager{position:relative;z-index:1;display:flex;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none}
 #pager::-webkit-scrollbar{display:none}
-.page{width:100%;flex-shrink:0;scroll-snap-align:center;overflow-y:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.page{width:100%;flex-shrink:0;scroll-snap-align:center;overflow-y:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-y:contain}
+#ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);z-index:8;display:flex;align-items:center;gap:7px;
+  padding:8px 16px;border-radius:999px;background:rgba(20,30,48,.72);border:.5px solid rgba(255,255,255,.3);
+  -webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);
+  box-shadow:0 6px 24px rgba(0,0,0,.28);font-size:13px;font-weight:600;color:#fff;pointer-events:none;
+  opacity:0;transform:translate(-50%,-16px);transition:opacity .18s}
+#ptr .ptr-ic{display:inline-flex;transition:transform .18s}
+#ptr.ready .ptr-ic{transform:rotate(180deg)}
+#ptr.loading .ptr-ic{animation:spin .9s linear infinite;transition:none}
 .page::-webkit-scrollbar{display:none}
 .col{max-width:576px;margin:0 auto;padding:env(safe-area-inset-top) 16px 96px;display:flex;flex-direction:column;gap:12px}
 .glass{background:rgba(255,255,255,.13);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);
@@ -360,6 +368,7 @@ a{color:#fff}
     <div class="wx-attr" id="wxAttr">Esri, HERE, Garmin, © OpenStreetMap contributors</div>
   </div></section>
 </div>
+<div id="ptr" aria-hidden="true"><span class="ptr-ic" id="ptrIc"></span><span id="ptrTx">下拉更新</span></div>
 <div id="citySheet" onclick="if(event.target===this)closeCitySheet()">
   <div class="city-sheet-panel">
     <div class="city-sheet-head"><div class="ttl">新增城市</div>
@@ -2148,7 +2157,8 @@ function cityFooterHtml(c, cd){
 }
 function fetchCityById(id, manual){
   var c = cities.filter(function(x){ return x.id === id; })[0];
-  if (c) fetchCity(c, manual);
+  if (c) return fetchCity(c, manual);
+  return Promise.resolve();
 }
 function deleteCity(id){
   var idx = -1;
@@ -2362,8 +2372,82 @@ function addCity(i){
   goPage(cities.length); /* 新城市頁 index = cities.length（香港=0） */
 }
 
+/* ===== 下拉更新（香港／城市／熱帶氣旋頁；地圖頁固定唔加） ===== */
+var ptrState = { startX:0, startY:0, pageEl:null, colEl:null, pulling:false, dist:0, refreshing:false };
+function ptrRefreshFor(pageEl){
+  if (pageEl.id === 'page0') return Promise.allSettled([loadAll(true), fetchHourly(true)]);
+  if (pageEl.id === 'page2') return loadAll(true);
+  if (pageEl.id.indexOf('city-') === 0) return fetchCityById(pageEl.id.slice(5), true);
+  return Promise.resolve();
+}
+function ptrShow(dist, mode){
+  var el = $('ptr');
+  el.style.opacity = dist > 4 || mode === 'loading' ? '1' : '0';
+  el.style.transform = 'translate(-50%,' + Math.max(-16, Math.min(26, dist - 34)) + 'px)';
+  el.className = mode === 'loading' ? 'loading' : (dist >= 64 ? 'ready' : '');
+  $('ptrTx').textContent = mode === 'loading' ? '更新中…' : (dist >= 64 ? '放開更新' : '下拉更新');
+}
+function ptrReset(animate){
+  var col = ptrState.colEl;
+  if (col) {
+    col.style.transition = animate ? 'transform .28s ease' : '';
+    col.style.transform = '';
+    if (animate) setTimeout(function(){ col.style.transition = ''; }, 300);
+  }
+  ptrState.pulling = false; ptrState.dist = 0; ptrState.pageEl = null; ptrState.colEl = null;
+  ptrShow(0, '');
+}
+function initPullToRefresh(){
+  $('ptrIc').innerHTML = icon('refresh-cw', 15, 2.2);
+  var pager = $('pager');
+  pager.addEventListener('touchstart', function(e){
+    if (ptrState.refreshing || e.touches.length !== 1) return;
+    var pageEl = e.target.closest ? e.target.closest('.page') : null;
+    if (!pageEl || pageEl.id === 'pageMap' || pageEl.scrollTop > 0) return;
+    ptrState.startX = e.touches[0].clientX;
+    ptrState.startY = e.touches[0].clientY;
+    ptrState.pageEl = pageEl;
+    ptrState.colEl = pageEl.querySelector('.col');
+    ptrState.pulling = false; ptrState.dist = 0;
+  }, { passive:true });
+  pager.addEventListener('touchmove', function(e){
+    if (!ptrState.pageEl || ptrState.refreshing || e.touches.length !== 1) return;
+    var dx = e.touches[0].clientX - ptrState.startX;
+    var dy = e.touches[0].clientY - ptrState.startY;
+    if (!ptrState.pulling) {
+      if (Math.abs(dx) > 12 && Math.abs(dx) >= Math.abs(dy)) { ptrState.pageEl = null; return; } /* 左右掃轉頁 */
+      if (dy <= 4) return;
+      if (ptrState.pageEl.scrollTop > 0) { ptrState.pageEl = null; return; }
+      ptrState.pulling = true;
+    }
+    if (dy <= 0) { ptrReset(false); return; }
+    e.preventDefault(); /* 唔俾 iOS 橡筋／瀏覽器自己下拉 */
+    ptrState.dist = Math.min(110, dy * 0.55);
+    if (ptrState.colEl) { ptrState.colEl.style.transition = ''; ptrState.colEl.style.transform = 'translateY(' + ptrState.dist + 'px)'; }
+    ptrShow(ptrState.dist, '');
+  }, { passive:false });
+  function end(){
+    if (!ptrState.pageEl) return;
+    if (!ptrState.pulling || ptrState.dist < 64) { ptrReset(true); return; }
+    var pageEl = ptrState.pageEl, col = ptrState.colEl;
+    ptrState.refreshing = true; ptrState.pulling = false;
+    if (col) { col.style.transition = 'transform .22s ease'; col.style.transform = 'translateY(52px)'; }
+    ptrShow(64, 'loading');
+    var done = function(){
+      ptrState.refreshing = false;
+      ptrState.pageEl = pageEl; ptrState.colEl = col;
+      ptrReset(true);
+    };
+    Promise.resolve(ptrRefreshFor(pageEl)).then(done, done);
+    setTimeout(function(){ if (ptrState.refreshing) done(); }, 20000); /* 保底唔好卡住 */
+  }
+  pager.addEventListener('touchend', end, { passive:true });
+  pager.addEventListener('touchcancel', function(){ if (!ptrState.refreshing) ptrReset(true); }, { passive:true });
+}
+
 /* ===== 初始化 ===== */
 $('pager').addEventListener('scroll', onPagerScroll, { passive:true });
+initPullToRefresh();
 render();
 requestAnimationFrame(function(){
   var pager = $('pager');
