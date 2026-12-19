@@ -747,7 +747,7 @@ function warnCardHtml(page){
     '<span class="chev' + (open?' open':'') + '">' + icon('chevron-down',16,2) + '</span></button>';
   if (!active.length) {
     h += '<div class="nowarn"><span style="color:#6ee7b7;display:inline-flex">' + icon('circle-check',26,1.6) + '</span>' +
-      '<div><div class="t">現時無生效嘅天氣警告</div>' +
+      '<div><div class="t">目前無生效的天氣警告</div>' +
       '<div class="s">天文台更新時間 ' + fmtDateTime(state.rhr && state.rhr.updateTime) + '</div></div></div>';
   }
   active.forEach(function(w){
@@ -785,7 +785,7 @@ function warnCardHtml(page){
       });
       h += '</div>';
     });
-    h += '<div class="cat-foot">資料來源：香港天文台。信號生效時會喺上方顯示詳情同防範提示。</div>' +
+    h += '<div class="cat-foot">資料來源：香港天文台。信號生效時會在上方顯示詳情及防範提示。</div>' +
       '<button class="cat-close" onclick="toggleWarn(' + page + ')">收起一覽' +
       '<span class="chev open">' + icon('chevron-down',15,2) + '</span></button></div>';
   }
@@ -835,7 +835,7 @@ function nineDayHtml(page){
         '<div class="line">' + icon('droplets',14,2) + '<span>相對濕度 ' + d.forecastMinrh.value + '–' + d.forecastMaxrh.value + '%</span></div></div>';
     }
   });
-  h += '<div class="cardfoot">撳每一日可以睇詳細預報；水滴旁係降雨概率</div></div>';
+  h += '<div class="cardfoot">點擊每一日可查看詳細預報；水滴旁為降雨機率</div></div>';
   return h;
 }
 function nowcastHtml(){
@@ -972,7 +972,7 @@ function tilesHtml(){
   if (tide && tide.length) {
     var nextIdx = tide.findIndex(function(t){ return t.minsFromNow > 0; });
     if (nextIdx >= 0) tideStatus = '<span style="margin-left:auto;font-size:13px;color:rgba(255,255,255,.75)">' +
-      (tide[nextIdx].high ? '而家漲潮中' : '而家退潮中') + '</span>';
+      (tide[nextIdx].high ? '目前漲潮中' : '目前退潮中') + '</span>';
     tideInner = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px">' +
       tide.map(function(t, i){
         var isNext = i === nextIdx;
@@ -1001,7 +1001,7 @@ function districtsHtml(page){
       esc(s.place).replace(/'/g,"\\'") + '\')"><div class="nm">' + esc(s.place) + '</div>' +
       '<div class="tv tabular">' + Math.round(s.value) + '°</div></button>';
   });
-  h += '</div><div class="cardfoot">' + '撳氣象站更新上方溫度，並記住你的選擇' + '</div></div>';
+  h += '</div><div class="cardfoot">' + '點擊氣象站更新上方溫度，並記住您的選擇' + '</div></div>';
   return h;
 }
 function outlookHtml(){
@@ -1014,7 +1014,7 @@ function footerHtml(){
   var stale = state.updatedAt && (Date.now() - state.updatedAt > 30*60*1000);
   return '<div class="footer"><div>資料來源：香港天文台 · 逐小時降雨機率：Open-Meteo（非天文台數據）</div>' +
     '<div>更新時間 ' + fmtDateTime(state.rhr && state.rhr.updateTime) + '</div>' +
-    (stale ? '<div class="stale">資料可能已過舊，請撳更新</div>' : '') +
+    (stale ? '<div class="stale">資料可能已過時，請點擊更新</div>' : '') +
     '<button class="glass update-btn" onclick="loadAll(true)">' +
     icon('refresh-cw',15,2,false, state.refreshing ? 'spin' : '') + (state.refreshing ? '更新中…' : '更新天氣') + '</button></div>';
 }
@@ -1048,7 +1048,7 @@ function tcPageHtml(){
   }
   h += '<div class="tc-map"><div style="position:absolute;inset:0;transform:scale(1.3);transform-origin:32.4% 23.2%"><img src="https://tile.openstreetmap.org/6/51/27.png" style="position:absolute;left:0%;top:0%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/52/27.png" style="position:absolute;left:25%;top:0%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/53/27.png" style="position:absolute;left:50%;top:0%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/54/27.png" style="position:absolute;left:75%;top:0%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/51/28.png" style="position:absolute;left:0%;top:25%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/52/28.png" style="position:absolute;left:25%;top:25%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/53/28.png" style="position:absolute;left:50%;top:25%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/54/28.png" style="position:absolute;left:75%;top:25%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/51/29.png" style="position:absolute;left:0%;top:50%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/52/29.png" style="position:absolute;left:25%;top:50%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/53/29.png" style="position:absolute;left:50%;top:50%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/54/29.png" style="position:absolute;left:75%;top:50%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/51/30.png" style="position:absolute;left:0%;top:75%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/52/30.png" style="position:absolute;left:25%;top:75%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/53/30.png" style="position:absolute;left:50%;top:75%;width:25.01%;height:25.01%" alt=""><img src="https://tile.openstreetmap.org/6/54/30.png" style="position:absolute;left:75%;top:75%;width:25.01%;height:25.01%" alt="">' + tcOverlaySvg() + '<div class="hk">香港<div class="dot"></div></div></div>' +
     '<div class="maplink"><a class="glass" href="https://www.hko.gov.hk/tc/wxinfo/currwx/tc_gis.htm" target="_blank" rel="noopener">' +
-    icon('map-pin',14,2) + '到天文台睇熱帶氣旋路徑圖</a></div></div>';
+    icon('map-pin',14,2) + '到天文台查看熱帶氣旋路徑圖</a></div></div>';
   var strengths = [['低壓區','#98989f'],['熱帶低氣壓','#30d158'],['熱帶風暴','#0a84ff'],
     ['強烈熱帶風暴','#ffd60a'],['颱風','#ff453a'],['強颱風','#bf5af2'],['超強颱風','#ff375f']];
   h += '<div class="glass legend">' +
@@ -1065,13 +1065,13 @@ function unlocatedHtml(){
   var ic = s === 'locating' ? 'navigation' : s === 'denied' ? 'map-pin-off' : 'map-pin';
   var title = s === 'locating' ? '正在定位…' : s === 'denied' ? '位置權限被拒絕' : '現時位置';
   var desc = s === 'locating' ? '正在尋找最近你的天文台氣象站。' :
-    s === 'denied' ? '請到 Safari 網站設定允許位置權限，再撳重新定位，先可以顯示最近氣象站天氣。' :
+    s === 'denied' ? '請到 Safari 網站設定允許位置權限，再點擊重新定位，才可顯示最近氣象站天氣。' :
     s === 'error' ? '暫時未能取得你的位置，請稍後再試。' :
     '允許位置權限後，會顯示最近你的天文台氣象站天氣。';
   return '<div class="unlocated"><span style="color:rgba(255,255,255,.85);display:inline-flex">' + icon(ic,52,1.2) + '</span>' +
     '<div class="t">' + title + '</div><div class="s">' + desc + '</div>' +
     (s === 'locating' ? '' : '<button class="glass loc-btn" onclick="locate(true)">' + icon('locate-fixed',16,2) + '重新定位</button>') +
-    '<div class="hint">位置只會用嚟搵最近氣象站，唔會上傳或儲存。</div></div>';
+    '<div class="hint">位置只會用於尋找最近氣象站，不會上傳或儲存。</div></div>';
 }
 function render(){
   syncCityPages();
@@ -1297,8 +1297,8 @@ function pushRowHtml(extraCls){
     return '<div class="' + cls + '"><span class="push-btn on">' + icon('bell',14,2.2) + '通知已開啟</span>' +
       '<span class="push-note">有新警告會推送通知你</span></div>';
   if (pushState.status === 'denied')
-    return '<div class="' + cls + '"><span class="push-note">通知已被拒絕，可喺 iPhone 設定 → 通知重新允許。</span></div>';
-  var label = pushState.status === 'busy' ? '開啟緊…' : '開啟警告通知';
+    return '<div class="' + cls + '"><span class="push-note">通知已被拒絕，可在 iPhone 設定 → 通知重新允許。</span></div>';
+  var label = pushState.status === 'busy' ? '開啟中…' : '開啟警告通知';
   return '<div class="' + cls + '"><button class="push-btn" onclick="enablePush()">' +
     icon('bell',14,2.2) + label + '</button>' +
     (pushState.status === 'error' ? '<span class="push-note">開啟失敗，請再試</span>' : '') + '</div>';
@@ -1512,7 +1512,7 @@ function wxTimeLabel(){
   if (!wx.grid) return '預報載入中…';
   var t = wx.grid.times[wx.hourStart + wx.hourIdx] || '';
   var d2 = new Date(t.replace('T', ' ') + ':00');
-  var day = wx.hourIdx === 0 ? '而家' :
+  var day = wx.hourIdx === 0 ? '現在' :
     (d2.getDate() === hkNow().getDate() ? '今日' : '週' + '日一二三四五六'[d2.getDay()]);
   return day + ' ' + pad(d2.getHours()) + ':00';
 }
@@ -2092,7 +2092,7 @@ function cityPageHtml(c){
           ' · 日落 ' + esc((daily.sunset[i]||'').slice(11,16)) + '</span></div></div>';
       }
     });
-    h += '<div class="cardfoot">撳每一日可以睇詳細預報；水滴旁係降雨機率</div></div>';
+    h += '<div class="cardfoot">點擊每一日可查看詳細預報；水滴旁為降雨機率</div></div>';
   }
   /* 逐小時 */
   var hTimes = hourly.time || [];
@@ -2194,7 +2194,7 @@ function renderCitySheetList(){
         '<button class="city-del" onclick="deleteCity(\'' + c.id + '\')">刪除</button></div>';
     });
   } else {
-    h += '<div class="city-msg">搜尋城市名稱，撳 + 新增天氣頁。<br>新增後左右掃就可以切換城市。</div>';
+    h += '<div class="city-msg">搜尋城市名稱，點擊 + 新增天氣頁。<br>新增後左右滑動即可切換城市。</div>';
   }
   $('cityResults').innerHTML = h;
 }
@@ -2338,7 +2338,7 @@ function citySearchInput(q){
       });
       lastCityResults = merged.slice(0, 10);
       if (!lastCityResults.length) {
-        $('cityResults').innerHTML = '<div class="city-msg">搵唔到「' + esc(q) + '」，試吓英文名。</div>';
+        $('cityResults').innerHTML = '<div class="city-msg">找不到「' + esc(q) + '」，請嘗試英文名稱。</div>';
         return;
       }
       $('cityResults').innerHTML = lastCityResults.map(function(r, i){
