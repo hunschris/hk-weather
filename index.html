@@ -206,9 +206,6 @@ a{color:#fff}
 .footer{text-align:center;padding:12px 8px 0;font-size:13px;color:rgba(255,255,255,.7);line-height:1.6}
 .footer .stale{color:#fde68a}
 .update-btn{padding:8px 20px;font-size:14px;font-weight:500;border-radius:999px;display:inline-flex;align-items:center;gap:6px;margin-top:10px}
-.install{margin-top:14px;font-size:13px;color:rgba(255,255,255,.7);text-align:left}
-.install summary{cursor:pointer;text-align:center;list-style:none}
-.install ol{margin:8px 0 0;padding-left:20px;line-height:1.7}
 .unlocated{min-height:70dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:0 24px;text-align:center}
 .unlocated .t{font-size:20px;font-weight:500}
 .unlocated .s{max-width:384px;font-size:14px;line-height:1.625;color:rgba(255,255,255,.75)}
@@ -1019,10 +1016,7 @@ function footerHtml(){
     '<div>更新時間 ' + fmtDateTime(state.rhr && state.rhr.updateTime) + '</div>' +
     (stale ? '<div class="stale">資料可能已過舊，請撳更新</div>' : '') +
     '<button class="glass update-btn" onclick="loadAll(true)">' +
-    icon('refresh-cw',15,2,false, state.refreshing ? 'spin' : '') + (state.refreshing ? '更新中…' : '更新天氣') + '</button>' +
-    '<details class="install"><summary>放上 iOS 主畫面</summary><ol>' +
-    '<li>用 Safari 開啟此頁</li><li>撳下方「分享」按鈕</li>' +
-    '<li>揀「加入主畫面」</li><li>撳「加入」，之後可由主畫面圖示開啟</li></ol></details></div>';
+    icon('refresh-cw',15,2,false, state.refreshing ? 'spin' : '') + (state.refreshing ? '更新中…' : '更新天氣') + '</button></div>';
 }
 function weatherPageHtml(){
   var top = (ui.mode === 'loc' && ui.loc.status !== 'ok')
@@ -1298,7 +1292,7 @@ function pushSupported(){
 function pushRowHtml(extraCls){
   var cls = 'push-row' + (extraCls ? ' ' + extraCls : '');
   if (pushState.status === 'unsupported')
-    return '<div class="' + cls + '"><span class="push-note">想收警告通知：用 Safari 分享 → 加入主畫面，再由主畫面圖示開啟。</span></div>';
+    return '<div class="' + cls + '"><span class="push-note">此瀏覽器不支援警告通知。</span></div>';
   if (pushState.status === 'subscribed')
     return '<div class="' + cls + '"><span class="push-btn on">' + icon('bell',14,2.2) + '通知已開啟</span>' +
       '<span class="push-note">有新警告會推送通知你</span></div>';
