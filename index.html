@@ -430,8 +430,8 @@ function icon(name, size, stroke, fill, cls) {
     '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || ICONS.cloudy) + '</svg>';
 }
 var COND = {
-  50:['sun','陽光充沛','sunny'],51:['sun','間有陽光','sunny'],52:['cloud-sun','短暫陽光','sunny'],
-  53:['cloud-sun-rain','短暫陽光，有驟雨','rain'],54:['cloud-rain','短暫陽光，有驟雨','rain'],
+  50:['sun','陽光充沛','sunny'],51:['sun','間中有陽光','sunny'],52:['cloud-sun','短暫時間有陽光','sunny'],
+  53:['cloud-sun-rain','間中有陽光，有幾陣驟雨','rain'],54:['cloud-rain','短暫時間有陽光，有幾陣驟雨','rain'],
   60:['cloudy','多雲','cloudy'],61:['cloudy','密雲','cloudy'],62:['cloud-drizzle','微雨','rain'],
   63:['cloud-rain','雨','rain'],64:['cloud-rain-wind','大雨','rain'],65:['cloud-lightning','雷暴','thunder'],
   70:['moon','天晴','sunny'],71:['moon','天晴','sunny'],72:['cloud-moon','多雲','cloudy'],
@@ -725,7 +725,10 @@ function heroHtml(page){
   }
   var hilo = hiloVal ? '<div class="hilo">今日最高 ' + hiloVal.hi + '°　最低 ' + hiloVal.lo + '°</div>' : '';
   var warnMsg = state.rhr && state.rhr.warningMessage;
-  var warnline = warnMsg ? '<div class="warnline">' + esc(warnMsg) + '</div>' : '';
+  var warnList = (Array.isArray(warnMsg) ? warnMsg : (warnMsg ? [warnMsg] : []))
+    .filter(function(s){ return s && String(s).trim(); });
+  var warnline = warnList.length ? '<div class="warnline">' +
+    warnList.map(function(s){ return '<div>' + esc(s) + '</div>'; }).join('') + '</div>' : '';
   return '<div class="hero">' + segHtml() + pill +
     '<div class="place">' + esc(displayName) + '</div>' +
     '<div class="temp tabular">' + (temp == null ? '--' : Math.round(temp)) + '°</div>' +
@@ -733,9 +736,12 @@ function heroHtml(page){
     hilo + note + warnline + '</div>';
 }
 function noticeHtml(title, text){
-  if (!text) return '';
+  var list = (Array.isArray(text) ? text : (text ? [text] : []))
+    .filter(function(s){ return s && String(s).trim(); });
+  if (!list.length) return '';
   return '<div class="notice"><div class="ttl"><span style="color:#fde68a;display:inline-flex">' +
-    icon('triangle-alert',20,2) + '</span>' + esc(title) + '</div><div class="txt">' + esc(text) + '</div></div>';
+    icon('triangle-alert',20,2) + '</span>' + esc(title) + '</div><div class="txt">' +
+    list.map(function(s){ return '<div>' + esc(s) + '</div>'; }).join('') + '</div></div>';
 }
 function warnCardHtml(page){
   var active = activeWarnings(), open = ui.warnOpen[page];
