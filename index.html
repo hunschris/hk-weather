@@ -92,6 +92,7 @@ a{color:#fff}
 .hero .temp{font-size:96px;font-weight:200;line-height:1;letter-spacing:-.025em}
 .hero .cond{margin-top:4px;display:flex;justify-content:center;align-items:center;gap:6px;font-size:20px;font-weight:500}
 .hero .hilo{margin-top:4px;font-size:17px;font-weight:400;color:rgba(255,255,255,.9)}
+.hero .feels{margin-top:2px;font-size:15px;font-weight:400;color:rgba(255,255,255,.85)}
 .hero .note{margin-top:8px;font-size:13px;color:rgba(255,255,255,.7)}
 .hero .warnline{margin-top:8px;font-size:13px;line-height:1.625;color:#fde68a}
 .locpill{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;font-size:13px;font-weight:500;border-radius:999px;margin-bottom:14px}
@@ -464,7 +465,9 @@ var ui = {
   warnOpen:[false], openDay:[-1], origOpen:{},
   station: localStorage.getItem('hk-weather-station') || '香港天文台',
   loc:{ status:'idle', station:null, distKm:null, at:0 },
-  hourly:{ status:'idle', items:null }, cityOpenDay:{}
+  hourly:{ status:'idle', items:null }, cityOpenDay:{},
+  feels:(function(){ try { var c=JSON.parse(localStorage.getItem('hk-weather-feels')||'null');
+    return c && isFinite(c.v) && Date.now()-c.at < 3*3600*1000 ? c.v : null; } catch(e){ return null; } })()
 };
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
@@ -724,6 +727,15 @@ function heroHtml(page){
       if (c && c.date === todayKey) hiloVal = c; } catch(e){}
   }
   var hilo = hiloVal ? '<div class="hilo">今日最高 ' + hiloVal.hi + '°　最低 ' + hiloVal.lo + '°</div>' : '';
+  var feelsVal = ui.feels;
+  if (feelsVal == null && temp != null) {
+    var hum0 = state.rhr && state.rhr.humidity && state.rhr.humidity.data && state.rhr.humidity.data[0];
+    if (hum0 && hum0.value != null) {
+      var e0 = hum0.value/100 * 6.105 * Math.exp(17.27*temp/(237.7+temp));
+      feelsVal = temp + 0.33*e0 - 4.0;
+    }
+  }
+  var feels = feelsVal != null ? '<div class="feels">體感溫度 ' + Math.round(feelsVal) + '°</div>' : '';
   var warnMsg = state.rhr && state.rhr.warningMessage;
   var warnList = (Array.isArray(warnMsg) ? warnMsg : (warnMsg ? [warnMsg] : []))
     .filter(function(s){ return s && String(s).trim(); });
@@ -733,7 +745,7 @@ function heroHtml(page){
     '<div class="place">' + esc(displayName) + '</div>' +
     '<div class="temp tabular">' + (temp == null ? '--' : Math.round(temp)) + '°</div>' +
     '<div class="cond">' + icon(cond[0],22,1.8) + '<span>' + esc(cond[1]) + '</span></div>' +
-    hilo + note + warnline + '</div>';
+    hilo + feels + note + warnline + '</div>';
 }
 function noticeHtml(title, text){
   var list = (Array.isArray(text) ? text : (text ? [text] : []))
@@ -1267,7 +1279,7 @@ function fetchHourly(manual){
   if (ui.hourly.status === 'loading') return Promise.resolve();
   ui.hourly.status = 'loading'; if (state.loaded) render();
   var url = 'https://api.open-meteo.com/v1/forecast?latitude=22.32&longitude=114.17' +
-    '&hourly=precipitation_probability&timezone=Asia%2FHong_Kong&forecast_days=3';
+    '&current=apparent_temperature&hourly=precipitation_probability&timezone=Asia%2FHong_Kong&forecast_days=3';
   return fetch(url).then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(function(d){
       var times = d.hourly && d.hourly.time || [], pcts = d.hourly && d.hourly.precipitation_probability || [];
@@ -1283,6 +1295,10 @@ function fetchHourly(manual){
           pct: pcts[j] == null ? null : Math.round(pcts[j]) });
       }
       if (!items.length) throw new Error('empty');
+      if (d.current && d.current.apparent_temperature != null) {
+        ui.feels = d.current.apparent_temperature;
+        try { localStorage.setItem('hk-weather-feels', JSON.stringify({ v:ui.feels, at:Date.now() })); } catch(e){}
+      }
       ui.hourly = { status:'ok', items:items };
       render();
     })
@@ -2053,6 +2069,7 @@ function cityPageHtml(c){
     '<div class="temp tabular">' + (cur.temperature_2m == null ? '--' : Math.round(cur.temperature_2m)) + '°</div>' +
     '<div class="cond">' + icon(cond[0],22,1.8) + '<span>' + esc(cond[1]) + '</span></div>' +
     (hi != null && lo != null ? '<div class="hilo">今日最高 ' + Math.round(hi) + '°　最低 ' + Math.round(lo) + '°</div>' : '') +
+    (cur.apparent_temperature != null ? '<div class="feels">體感溫度 ' + Math.round(cur.apparent_temperature) + '°</div>' : '') +
     '<div class="note">' + esc(sub ? sub + ' · ' : '') + '當地時間 ' + esc((cur.time || '').slice(11,16)) +
     (d.timezone_abbreviation ? ' (' + esc(d.timezone_abbreviation) + ')' : '') + '</div></div>';
   /* 今日預報 */
